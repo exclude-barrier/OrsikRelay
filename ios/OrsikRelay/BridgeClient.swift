@@ -144,8 +144,14 @@ struct BridgeClient {
         try await health()
         let data = try await json(["v1", "devices", "pair"], method: "POST", body: ["code": code], status: 201)
         let profile = try Self.credential(data, address: baseURL)
-        try await BridgeClient(baseURL: baseURL, key: profile.key).validateCapabilities()
-        return profile
+        let authenticated = BridgeClient(baseURL: baseURL, key: profile.key)
+        do {
+            try await authenticated.validateCapabilities()
+            return profile
+        } catch {
+            try? await authenticated.revoke(profile)
+            throw error
+        }
     }
 
     func validateCapabilities() async throws {

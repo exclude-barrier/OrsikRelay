@@ -65,7 +65,13 @@ final class RelayModel {
             let client = BridgeClient(baseURL: try BridgeClient.address(address))
             let pairingCode = code
             code = ""
-            try save(await client.pair(pairingCode))
+            let paired = try await client.pair(pairingCode)
+            do {
+                try save(paired)
+            } catch {
+                try? await BridgeClient(baseURL: paired.address, key: paired.key).revoke(paired)
+                throw error
+            }
             try await refreshSessions()
         }
     }

@@ -13,14 +13,14 @@ final class BridgeContractTests: XCTestCase {
     }
 
     func testPairingCodeNormalizationAndInvalidAlphabet() throws {
-        XCTAssertEqual(try BridgeClient.pairingCode("abcd-efgh_jkmn pqrstvwxyz123"),
-                       "ABCDEFGHJKMNPQRSTVWXYZ123")
+        XCTAssertEqual(try BridgeClient.pairingCode("abcd-efgh_jkmn pqrstvwxyz12"),
+                       "ABCDEFGHJKMNPQRSTVWXYZ12")
         XCTAssertThrowsError(try BridgeClient.pairingCode(String(repeating: "I", count: 24)))
         XCTAssertThrowsError(try BridgeClient.pairingCode(String(repeating: "ß", count: 12)))
     }
 
     func testPairingLinkRequiresUniqueFieldsAndHTTPS() throws {
-        let code = "ABCDEFGHJKMNPQRSTVWXYZ123"
+        let code = "ABCDEFGHJKMNPQRSTVWXYZ12"
         let base = "orsik://pair?server=https%3A%2F%2Frelay.example.net&code="
         let result = try BridgeClient.pairingLink(XCTUnwrap(URL(string: base + code)))
         XCTAssertEqual(result.address.absoluteString, "https://relay.example.net")
