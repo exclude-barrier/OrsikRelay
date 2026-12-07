@@ -36,7 +36,10 @@ final class RelayModel {
             notice = "Could not read the profile from Keychain."
             return
         }
-        if profile != nil { await loadSessions() }
+        if profile != nil {
+            await loadSessions()
+            await reconcile()
+        }
     }
 
     func preparePairingLink(_ url: URL) {

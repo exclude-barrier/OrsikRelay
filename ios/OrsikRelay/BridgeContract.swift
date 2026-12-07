@@ -159,7 +159,9 @@ struct StreamTurn {
         case "approval.request":
             guard inMessage, Set(payload.keys) == [
                 "session_id", "run_id", "seq", "ts", "request_id", "description", "choices"
-            ], let request = payload["request_id"] as? String, BridgeClient.validID(request),
+            ], let request = payload["request_id"] as? String,
+            id.utf8.count == 36, id.range(of: #"^run_[0-9a-f]{32}$"#, options: .regularExpression) != nil,
+            request.utf8.count == 32, request.range(of: #"^[0-9a-f]{32}$"#, options: .regularExpression) != nil,
             payload["description"] as? String == "A dangerous action requires your approval.",
             payload["choices"] as? [String] == ["once", "deny"] else { throw BridgeError.incompatible }
             approval = request

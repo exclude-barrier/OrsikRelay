@@ -197,7 +197,7 @@ struct BridgeClient {
     }
 
     func stream(
-        _ lease: RunLease, message: String?, receive: (String, String) throws -> Bool
+        _ lease: RunLease, message: String?, receive: @MainActor (String, String) throws -> Bool
     ) async throws {
         let root = ["api", "sessions", lease.sessionID]
         var outbound: URLRequest
@@ -229,7 +229,7 @@ struct BridgeClient {
                 line.removeAll(keepingCapacity: true)
                 for frame in try parser.feed(chunk: chunk) {
                     guard let event = frame.eventName, let data = frame.data else { throw BridgeError.incompatible }
-                    if try receive(event, data) { return }
+                    if try await receive(event, data) { return }
                 }
             }
         }

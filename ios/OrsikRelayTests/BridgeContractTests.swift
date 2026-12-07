@@ -56,18 +56,20 @@ final class BridgeContractTests: XCTestCase {
     }
 
     func testApprovalRejectsRawToolData() throws {
-        var turn = StreamTurn(sessionID: "session", runID: "run")
-        _ = try turn.receive("run.started", frame(1))
-        _ = try turn.receive("message.started", frame(2, extra: ["message": ["id": "m", "role": "assistant"]]))
+        let run = "run_" + String(repeating: "a", count: 32)
+        let request = String(repeating: "b", count: 32)
+        var turn = StreamTurn(sessionID: "session", runID: run)
+        _ = try turn.receive("run.started", frame(1, extra: ["run_id": run]))
+        _ = try turn.receive("message.started", frame(2, extra: ["run_id": run, "message": ["id": "m", "role": "assistant"]]))
         let approval: [String: Any] = [
-            "request_id": "approval", "description": "A dangerous action requires your approval.",
+            "run_id": run, "request_id": request, "description": "A dangerous action requires your approval.",
             "choices": ["once", "deny"]
         ]
         var invalid = approval
         invalid["command"] = "private"
         XCTAssertThrowsError(try turn.receive("approval.request", frame(3, extra: invalid)))
         _ = try turn.receive("approval.request", frame(3, extra: approval))
-        XCTAssertEqual(turn.approval, "approval")
+        XCTAssertEqual(turn.approval, request)
     }
 
     private func frame(_ sequence: Int, extra: [String: Any] = [:]) throws -> String {
