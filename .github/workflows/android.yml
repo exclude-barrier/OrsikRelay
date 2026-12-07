@@ -1,7 +1,7 @@
 name: Android CI
 
 # Reproducible gates for Orsik Relay: unit tests, lint, builds, instrumented
-# tests and a release build run on every push and pull request to main. The
+# tests and a release build run on pushes to main or iOS feature branches and PRs to main. The
 # API 37 photo picker smoke test lives in android-api37.yml (nightly, manual).
 # The `release` job signs with a throwaway key generated on the runner: that
 # signature is NOT distributable and only proves the pipeline. No secret is
@@ -9,7 +9,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'ios/**' ]
   pull_request:
     branches: [ main ]
 
@@ -73,6 +73,8 @@ jobs:
           path: |
             app/build/reports/**
             app/build/test-results/**
+            shared/build/reports/tests/**
+            shared/build/test-results/**
           if-no-files-found: ignore
 
   connected:
