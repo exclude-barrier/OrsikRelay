@@ -108,7 +108,7 @@ class SseFrameParser(
             if (character == '\n') {
                 index += 1
                 processLine()?.let { frames += it }
-                line.setLength(0)
+                line.clear()
                 lineCodeUnits = 0
                 if (terminated) {
                     break
@@ -131,7 +131,7 @@ class SseFrameParser(
                     pendingLineBreak = true
                 }
                 processLine()?.let { frames += it }
-                line.setLength(0)
+                line.clear()
                 lineCodeUnits = 0
                 if (terminated) {
                     break

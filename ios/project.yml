@@ -1,0 +1,14 @@
+name: OrsikRelay
+targets:
+  OrsikRelay:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [OrsikRelay]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.excludebarrier.orsikrelay
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Orsik Relay connects to your self-hosted bridge.
+        SWIFT_VERSION: "5.0"

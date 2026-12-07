@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "orsik-relay"
-include(":app")
+include(":app", ":shared")

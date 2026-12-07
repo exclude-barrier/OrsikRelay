@@ -365,7 +365,7 @@ everything else.
 
 ```sh
 ./gradlew :app:assembleDebug          # debug APK in app/build/outputs/apk/debug/
-./gradlew :app:testDebugUnitTest      # JVM unit tests
+./gradlew :shared:jvmTest :app:testDebugUnitTest      # JVM unit tests
 ./gradlew :app:lintDebug              # Android lint
 ./gradlew :app:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.filter=io.github.excludebarrier.orsikrelay.ManualTestsFilter
