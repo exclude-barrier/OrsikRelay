@@ -76,6 +76,7 @@ class SseFrameParser(
      * @throws SseFrameParserException on any framing violation or size
      * limit overflow.
      */
+    @Throws(SseFrameParserException::class)
     fun feed(chunk: String): List<ParsedSseFrame> {
         if (terminated) {
             return emptyList()

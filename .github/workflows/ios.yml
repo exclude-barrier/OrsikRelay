@@ -1,0 +1,40 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main, 'ios/**']
+    paths: ['ios/**', 'shared/**', 'gradle/**', '*.gradle.kts', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'shared/**', 'gradle/**', '*.gradle.kts', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Build and test the shared Kotlin module
+        run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:assembleOrsikSharedDebugXCFramework
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios
+          xcodegen generate
+      - name: Build and test on the iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; print(next(device["udid"] for runtime, devices in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for device in devices if device["name"].startswith("iPhone")))')
+          xcodebuild test -project ios/OrsikRelay.xcodeproj -scheme OrsikRelay \
+            -destination "id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO

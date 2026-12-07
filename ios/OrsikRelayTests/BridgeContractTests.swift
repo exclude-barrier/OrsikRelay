@@ -1,0 +1,68 @@
+import XCTest
+@testable import OrsikRelay
+
+final class BridgeContractTests: XCTestCase {
+    func testAddressAllowsBothVPNHostnamesAndPreservesPortAndPrefix() throws {
+        for input in ["https://relay.example.net:8443/bridge", "https://relay.tailnet.ts.net"] {
+            XCTAssertEqual(try BridgeClient.address(input).absoluteString, input)
+        }
+        for input in ["http://relay.example.net", "https://user@relay.example.net",
+                      "https://relay.example.net?q=secret", "https://relay.example.net#fragment"] {
+            XCTAssertThrowsError(try BridgeClient.address(input))
+        }
+    }
+
+    func testPairingCodeNormalizationAndInvalidAlphabet() throws {
+        XCTAssertEqual(try BridgeClient.pairingCode("abcd-efgh_jkmn pqrstvwxyz123"),
+                       "ABCDEFGHJKMNPQRSTVWXYZ123")
+        XCTAssertThrowsError(try BridgeClient.pairingCode(String(repeating: "I", count: 24)))
+        XCTAssertThrowsError(try BridgeClient.pairingCode(String(repeating: "ß", count: 12)))
+    }
+
+    func testDeviceScopesMustMatch() throws {
+        let address = try BridgeClient.address("https://relay.example.net")
+        var value: [String: Any] = [
+            "object": "hermes.device.credential", "device_id": UUID().uuidString,
+            "device_key": "hd_" + String(repeating: "a", count: 43),
+            "profile": "home", "label": "phone", "permissions": ["approvals", "runs", "chat"], "issued_at": 1
+        ]
+        XCTAssertNoThrow(try BridgeClient.credential(JSONSerialization.data(withJSONObject: value), address: address))
+        value["permissions"] = ["approvals", "runs", "chat", "admin"]
+        XCTAssertThrowsError(try BridgeClient.credential(JSONSerialization.data(withJSONObject: value), address: address))
+    }
+
+    func testTurnRequiresTerminalAndDoneForSameRun() throws {
+        var turn = StreamTurn(sessionID: "session")
+        XCTAssertFalse(try turn.receive("run.started", frame(1)))
+        XCTAssertEqual(turn.runID, "run")
+        XCTAssertThrowsError(try turn.receive("done", frame(2)))
+        XCTAssertThrowsError(try turn.receive("run.failed", frame(3)))
+        XCTAssertFalse(try turn.receive("message.started", frame(2, extra: ["message": ["id": "m", "role": "assistant"]])))
+        XCTAssertFalse(try turn.receive("assistant.delta", frame(3, extra: ["message_id": "m", "delta": "Hello"])))
+        XCTAssertFalse(try turn.receive("assistant.completed", frame(4, extra: ["message_id": "m"])))
+        XCTAssertEqual(turn.answer, "Hello")
+        XCTAssertFalse(try turn.receive("run.completed", frame(5)))
+        XCTAssertThrowsError(try turn.receive("done", frame(6, extra: ["run_id": "other"])))
+        XCTAssertTrue(try turn.receive("done", frame(6)))
+    }
+
+    func testApprovalRejectsRawToolData() throws {
+        var turn = StreamTurn(sessionID: "session", runID: "run")
+        _ = try turn.receive("run.started", frame(1))
+        _ = try turn.receive("message.started", frame(2, extra: ["message": ["id": "m", "role": "assistant"]]))
+        let approval: [String: Any] = [
+            "request_id": "approval", "description": "A dangerous action requires your approval.",
+            "choices": ["once", "deny"]
+        ]
+        var invalid = approval
+        invalid["command"] = "private"
+        XCTAssertThrowsError(try turn.receive("approval.request", frame(3, extra: invalid)))
+        _ = try turn.receive("approval.request", frame(3, extra: approval))
+        XCTAssertEqual(turn.approval, "approval")
+    }
+
+    private func frame(_ sequence: Int, extra: [String: Any] = [:]) throws -> String {
+        let fields: [String: Any] = ["session_id": "session", "run_id": "run", "seq": sequence, "ts": 1]
+        return String(decoding: try JSONSerialization.data(withJSONObject: fields.merging(extra) { _, rhs in rhs }), as: UTF8.self)
+    }
+}
