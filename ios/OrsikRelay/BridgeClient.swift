@@ -241,11 +241,19 @@ struct BridgeClient {
     }
 
     func stop(_ run: String) async throws {
-        _ = try await json(["v1", "runs", run, "stop"], method: "POST")
+        struct Result: Decodable { let run_id: String; let status: RunStatus }
+        let result = try decode(Result.self, from: await json(["v1", "runs", run, "stop"], method: "POST", body: [:]))
+        guard result.run_id == run, result.status == .stopping || result.status.terminal
+        else { throw BridgeError.incompatible }
     }
 
     func steer(_ run: String, input: String) async throws {
-        _ = try await json(["v1", "runs", run, "steer"], method: "POST", body: ["input": input])
+        struct Result: Decodable { let object: String; let run_id: String; let accepted: Bool }
+        let result = try decode(Result.self, from: await json(
+            ["v1", "runs", run, "steer"], method: "POST", body: ["input": input]
+        ))
+        guard result.object == "hermes.run.steer", result.run_id == run, result.accepted
+        else { throw BridgeError.incompatible }
     }
 
     func revoke(_ profile: BridgeProfile) async throws {

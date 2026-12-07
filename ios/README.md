@@ -38,6 +38,6 @@ longer retains that replay, status and history are the fallback. If the start
 may have reached the bridge but the app has no run ID, the app blocks a second
 send. The server contract has no session-to-active-run discovery for this case.
 
-This prototype covers manual pairing, a session list and recent history,
-text streaming, Stop, Steer and one-time approvals. QR pairing, additional
+This prototype covers manual pairing and pairing links, a session list and recent history,
+text streaming, Stop, Steer and one-time approvals. In-app QR scanning, additional
 server profiles and TestFlight distribution are later milestones.

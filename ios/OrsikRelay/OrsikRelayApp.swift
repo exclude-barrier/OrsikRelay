@@ -9,6 +9,7 @@ struct OrsikRelayApp: App {
         WindowGroup {
             RelayView(relay: relay)
                 .task { await relay.load() }
+                .onOpenURL { relay.preparePairingLink($0) }
                 .onChange(of: phase) { _, value in
                     if value == .active { Task { await relay.reconcile() } }
                 }

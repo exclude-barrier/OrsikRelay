@@ -2,6 +2,20 @@ import CoreFoundation
 import Foundation
 
 extension BridgeClient {
+    static func pairingLink(_ url: URL) throws -> (address: URL, code: String) {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme?.lowercased() == "orsik", parts.host == "pair", parts.path.isEmpty,
+              parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil,
+              let items = parts.queryItems, items.count == 2,
+              let server = items.first(where: { $0.name == "server" })?.value,
+              let code = items.first(where: { $0.name == "code" })?.value else {
+            throw BridgeError.invalidInput
+        }
+        let normalized = try pairingCode(code)
+        guard code == normalized else { throw BridgeError.invalidInput }
+        return (try address(server), normalized)
+    }
+
     static func pairingCode(_ input: String) throws -> String {
         let alphabet = Set("ABCDEFGHJKMNPQRSTVWXYZ123456789".utf8)
         let code = input.uppercased().filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
@@ -19,7 +33,7 @@ extension BridgeClient {
         guard Set(result.keys) == fields, result["object"] as? String == "hermes.device.credential",
               let identifier = result["device_id"] as? String, let id = UUID(uuidString: identifier),
               let key = result["device_key"] as? String,
-              key.range(of: #"^hd_[A-Za-z0-9_-]{43}$"#, options: .regularExpression) != nil,
+              key.utf8.count == 46, key.range(of: #"^hd_[A-Za-z0-9_-]{43}$"#, options: .regularExpression) != nil,
               result["profile"] is String, result["label"] is String,
               let permissions = result["permissions"] as? [String],
               permissions.sorted() == ["approvals", "chat", "runs"],

@@ -39,6 +39,18 @@ final class RelayModel {
         if profile != nil { await loadSessions() }
     }
 
+    func preparePairingLink(_ url: URL) {
+        guard profile == nil, !busy, !storageUnavailable else { return }
+        do {
+            let link = try BridgeClient.pairingLink(url)
+            address = link.address.absoluteString
+            code = link.code
+            notice = "Verify the bridge address, then tap Pair."
+        } catch {
+            notice = "Invalid pairing link."
+        }
+    }
+
     func probe() async {
         await operation {
             let client = BridgeClient(baseURL: try BridgeClient.address(address))

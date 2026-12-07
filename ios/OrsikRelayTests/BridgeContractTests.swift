@@ -19,6 +19,15 @@ final class BridgeContractTests: XCTestCase {
         XCTAssertThrowsError(try BridgeClient.pairingCode(String(repeating: "ß", count: 12)))
     }
 
+    func testPairingLinkRequiresUniqueFieldsAndHTTPS() throws {
+        let code = "ABCDEFGHJKMNPQRSTVWXYZ123"
+        let base = "orsik://pair?server=https%3A%2F%2Frelay.example.net&code="
+        let result = try BridgeClient.pairingLink(XCTUnwrap(URL(string: base + code)))
+        XCTAssertEqual(result.address.absoluteString, "https://relay.example.net")
+        XCTAssertEqual(result.code, code)
+        XCTAssertThrowsError(try BridgeClient.pairingLink(XCTUnwrap(URL(string: base + code + "&code=" + code))))
+    }
+
     func testDeviceScopesMustMatch() throws {
         let address = try BridgeClient.address("https://relay.example.net")
         var value: [String: Any] = [
