@@ -47,7 +47,7 @@ jobs:
       - name: Test the app and HTTPS bridge on the iPhone simulator
         run: |
           bash ios/test-support/test-on-simulator.sh \
-            -derivedDataPath "$RUNNER_TEMP/orsik-simulator" \
+            -derivedDataPath "$RUNNER_TEMP/orsik-tests" \
             -resultBundlePath "$RUNNER_TEMP/OrsikRelay.xcresult"
           xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/OrsikRelay.xcresult" | python3 -c '
           import json, sys
@@ -64,9 +64,12 @@ jobs:
           if result != ["Passed"]:
               sys.exit(f"HTTPS recovery test did not pass: {result}")
           '
-      - name: Build for iPhone without signing
+      - name: Build clean apps for the simulator and iPhone
         run: |
           (cd ios && xcodegen generate)
+          xcodebuild build -project ios/OrsikRelay.xcodeproj -scheme OrsikRelay \
+            -derivedDataPath "$RUNNER_TEMP/orsik-simulator" \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=-
           xcodebuild build -project ios/OrsikRelay.xcodeproj -scheme OrsikRelay \
             -derivedDataPath "$RUNNER_TEMP/orsik-device" \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
@@ -76,9 +79,12 @@ jobs:
           for variant in simulator device; do
             sdk=iphoneos
             [[ "$variant" != simulator ]] || sdk=iphonesimulator
-            ditto -c -k --keepParent \
-              "$RUNNER_TEMP/orsik-$variant/Build/Products/Debug-$sdk/OrsikRelay.app" \
-              "$RUNNER_TEMP/orsik-apps/OrsikRelay-$variant.zip"
+            app="$RUNNER_TEMP/orsik-$variant/Build/Products/Debug-$sdk/OrsikRelay.app"
+            if [[ -n $(find "$app" -name '*.xctest' -o -name LocalBridgeFixture.json) ]]; then
+              echo "Test resources found in the $variant app." >&2
+              exit 1
+            fi
+            ditto -c -k --keepParent "$app" "$RUNNER_TEMP/orsik-apps/OrsikRelay-$variant.zip"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
