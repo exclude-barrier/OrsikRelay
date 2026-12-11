@@ -1,2 +1,1 @@
-# App-specific ProGuard rules.
-# No rules yet: release builds do not enable minification.
+# App-specific ProGuard rules for the opt-in R8 release build.

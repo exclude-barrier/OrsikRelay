@@ -18,6 +18,8 @@ and `docs/release.md`.
   remain the layer boundaries.
 - No DI framework. The production graph is built by hand in
   `di/AppDependencies.kt` and cached process-wide in `AppDependenciesHolder`.
+  `ProfileDependencies` owns pairing, profiles and routing. `RunDependencies`
+  owns the live run, its actions and notifications.
   `HermesNavHost` resolves `AppDependenciesHolder.get(...)` as needed;
   test injections bypass the cache and build an isolated graph.
 - Wrapper `9.8.1`, Kotlin `2.4.21`, AGP `9.4.1`, Compose BOM `2026.09.00`,
@@ -48,7 +50,7 @@ Compose UI  →  ViewModel  →  Domain-Seams (Use Cases)  →  Data-Repositorie
 | DataStore for drafts | SharedPreferences (`chat.draft.v1.*`) | deliberate, see above |
 | `docs/security-threat-model.md`, `docs/testing.md`, `docs/release-checklist.md` | not present | open |
 | Network Security Config (file) | `android:usesCleartextTraffic="false"` + HTTPS-only in the client | deliberate/minimal: cleartext is blocked anyway |
-| Certificate pinning | not implemented | open (plan: “optional after a stable strategy”) |
+| Certificate pinning | System TLS trust and hostname checks | Evaluated in the [TLS trust decision](network-deployment.md#tls-trust-decision) |
 | Release signing / AAB / CI | signing configuration via environment variables present (`docs/release.md`); CI present (`.github/workflows/android.yml`: unit tests, lint, `assembleDebug`, instrumented API 36) | signing/AAB present; productive key and pipeline open |
 | `HermesApplication.kt` | not present (application class unnecessary) | deliberate |
 
@@ -62,7 +64,7 @@ Compose UI  →  ViewModel  →  Domain-Seams (Use Cases)  →  Data-Repositorie
   `X-Hermes-Interactive-Approvals` opt-in continues independently of the socket,
   see §5). Therefore the controller persists exactly one minimal lease for a
   **server-confirmed** run (`profileId`, `sessionId`,
-  `runId`; `SharedPreferencesRunLeaseStore`, no text, no tool data,
+  `runId`; `AtomicRunLeaseStore`, no text, no tool data,
   no credentials). After a restart the slot comes back as `UNCERTAIN`:
   no foreground service, no re-attach, **no second POST**;
   sending remains blocked until the existing manual reconciliation

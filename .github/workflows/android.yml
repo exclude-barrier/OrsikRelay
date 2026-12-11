@@ -54,10 +54,10 @@ jobs:
       - name: JVM unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
-      - name: Unit-test coverage report (report only)
-        # JaCoCo coverage of the JVM unit tests (AGP built-in). Report only,
-        # no threshold gate; the existing "reports" upload picks it up.
-        run: ./gradlew --no-daemon :app:createDebugUnitTestCoverageReport
+      - name: Critical package coverage
+        run: |
+          ./gradlew --no-daemon :app:createDebugUnitTestCoverageReport
+          python3 scripts/check-risk-coverage.py app/build/reports/coverage/test/debug/report.xml
 
       - name: Lint
         run: ./gradlew --no-daemon :app:lintDebug
@@ -321,6 +321,29 @@ jobs:
           name: release-dist
           path: ${{ runner.temp }}/release-dist
           if-no-files-found: error
+
+      - name: Evaluate R8 release size
+        run: |
+          ./gradlew --no-daemon -Porsik.minifyRelease=true :app:bundleRelease :app:assembleRelease
+          APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          AAB="$(find app/build/outputs/bundle/release -name '*.aab' -print -quit)"
+          test -s app/build/outputs/mapping/release/mapping.txt
+          "${ANDROID_HOME}/build-tools/36.1.0/apksigner" verify "$APK"
+          python3 - "$APK" "$AAB" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+
+          dist = Path(os.environ["RUNNER_TEMP"]) / "release-dist"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("### R8 evaluation", file=summary)
+              for candidate, name in zip(sys.argv[1:], ("app-release.apk", "app-release.aab")):
+                  before = (dist / name).stat().st_size
+                  after = Path(candidate).stat().st_size
+                  result = f"- {name}: {before:,} → {after:,} bytes ({100 * (after / before - 1):+.1f}%)"
+                  print(result)
+                  print(result, file=summary)
+          PY
 
       - name: Verify fail-closed signing contract (a-d)
         # Runs last: the script rebuilds the release outputs (unsigned, partial
