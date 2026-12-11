@@ -69,7 +69,7 @@ jobs:
           (cd ios && xcodegen generate)
           xcodebuild build -project ios/OrsikRelay.xcodeproj -scheme OrsikRelay \
             -derivedDataPath "$RUNNER_TEMP/orsik-simulator" \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=-
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGN_IDENTITY=-
           xcodebuild build -project ios/OrsikRelay.xcodeproj -scheme OrsikRelay \
             -derivedDataPath "$RUNNER_TEMP/orsik-device" \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
