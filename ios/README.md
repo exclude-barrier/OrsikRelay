@@ -14,9 +14,28 @@ On an Apple silicon Mac with Xcode, JDK 17 and XcodeGen, run from the repo root:
 open ios/OrsikRelay.xcodeproj
 ```
 
-Select an iPhone simulator and use Product → Test. GitHub Actions performs
-these steps on the iOS workflow. For a physical device select your development
-team for app signing.
+Select an iPhone simulator and use Product → Test for the contract tests.
+The HTTPS recovery test uses a disposable simulator, the real Rust bridge
+and a scripted Hermes upstream. To run it on a Mac with the pinned Rust
+toolchain installed:
+
+```sh
+(cd bridge-rs && cargo build --locked -p orsik-mobile-bridge)
+(cd bridge-rs && cargo build --locked -p orsik-bridge-contract --example ios_fixture)
+bash ios/test-support/test-on-simulator.sh
+```
+
+The test exercises TLS hostname validation, device pairing and revocation,
+Keychain persistence, an interrupted stream, and replay after reopening the
+client. It verifies one start POST and one stream reattach. The HTTPS endpoint
+and its test CA exist only for the life of the test.
+
+The GitHub Actions iOS workflow publishes `OrsikRelay-iOS-builds`. Extract
+`OrsikRelay-simulator.zip` from the artifact and install the app on an already
+booted Apple silicon iPhone simulator with
+`xcrun simctl install booted OrsikRelay.app`. The device archive contains an
+unsigned app build. For an iPhone or TestFlight, generate the project and
+select your Apple development team for signing.
 
 ## Test both network paths on an iPhone
 

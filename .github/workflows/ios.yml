@@ -3,9 +3,9 @@ name: iOS CI
 on:
   push:
     branches: [main, 'ios/**']
-    paths: ['ios/**', 'shared/**', 'gradle/**', '*.gradle.kts', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'bridge-rs/**', 'shared/**', 'gradle/**', '*.gradle.kts', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'shared/**', 'gradle/**', '*.gradle.kts', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'bridge-rs/**', 'shared/**', 'gradle/**', '*.gradle.kts', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 permissions:
@@ -28,17 +28,66 @@ jobs:
           cache: gradle
       - name: Build and test the shared Kotlin module
         run: ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:assembleOrsikSharedDebugXCFramework
-      - name: Generate the Xcode project
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            bridge-rs/target
+          key: ios-bridge-${{ runner.arch }}-${{ hashFiles('bridge-rs/Cargo.lock', 'bridge-rs/rust-toolchain.toml') }}
+      - name: Build the Rust bridge and simulator fixture
+        working-directory: bridge-rs
         run: |
-          brew install xcodegen
-          cd ios
-          xcodegen generate
-      - name: Build and test on the iPhone simulator
+          rustup show active-toolchain || rustup toolchain install
+          cargo fmt --all --check
+          cargo build --locked -p orsik-mobile-bridge
+          cargo build --locked -p orsik-bridge-contract --example ios_fixture
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Test the app and HTTPS bridge on the iPhone simulator
         run: |
-          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; print(next(device["udid"] for runtime, devices in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for device in devices if device["name"].startswith("iPhone")))')
-          xcodebuild test -project ios/OrsikRelay.xcodeproj -scheme OrsikRelay \
-            -destination "id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+          bash ios/test-support/test-on-simulator.sh \
+            -derivedDataPath "$RUNNER_TEMP/orsik-simulator" \
+            -resultBundlePath "$RUNNER_TEMP/OrsikRelay.xcresult"
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/OrsikRelay.xcresult" | python3 -c '
+          import json, sys
+          def nodes(value):
+              if isinstance(value, dict):
+                  yield value
+                  for child in value.values():
+                      yield from nodes(child)
+              elif isinstance(value, list):
+                  for child in value:
+                      yield from nodes(child)
+          result = [node.get("result") for node in nodes(json.load(sys.stdin))
+                    if node.get("name", "").startswith("testPairAndResumeTheSameRunOverHTTPS")]
+          if result != ["Passed"]:
+              sys.exit(f"HTTPS recovery test did not pass: {result}")
+          '
       - name: Build for iPhone without signing
         run: |
+          (cd ios && xcodegen generate)
           xcodebuild build -project ios/OrsikRelay.xcodeproj -scheme OrsikRelay \
+            -derivedDataPath "$RUNNER_TEMP/orsik-device" \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+      - name: Package the simulator and unsigned iPhone builds
+        run: |
+          mkdir -p "$RUNNER_TEMP/orsik-apps"
+          for variant in simulator device; do
+            sdk=iphoneos
+            [[ "$variant" != simulator ]] || sdk=iphonesimulator
+            ditto -c -k --keepParent \
+              "$RUNNER_TEMP/orsik-$variant/Build/Products/Debug-$sdk/OrsikRelay.app" \
+              "$RUNNER_TEMP/orsik-apps/OrsikRelay-$variant.zip"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: OrsikRelay-iOS-builds
+          path: ${{ runner.temp }}/orsik-apps
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: OrsikRelay-iOS-test-results
+          path: ${{ runner.temp }}/OrsikRelay.xcresult
+          if-no-files-found: ignore

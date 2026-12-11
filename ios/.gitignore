@@ -1,2 +1,5 @@
 /OrsikRelay.xcodeproj/
 /Info.plist
+/OrsikRelayTests/LocalBridgeFixture.json
+/OrsikRelayTests/LocalBridgeFixture.tmp
+/test-support/__pycache__/
