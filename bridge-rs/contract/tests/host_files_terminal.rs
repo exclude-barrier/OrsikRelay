@@ -547,3 +547,69 @@ async fn a_granted_terminal_relays_bytes_and_closes_on_a_bad_control_message() {
     assert_eq!(u16::from(close.code), 1008);
     assert_eq!(close.reason.as_str(), "protocol");
 }
+
+#[tokio::test]
+async fn an_unknown_terminal_mode_is_refused() {
+    let hermes = FakeHermes::start().await;
+    let home = tempfile::tempdir().unwrap();
+    let config = BridgeConfig::new(&hermes, home.path())
+        .set("BRIDGE_TERMINAL", "1")
+        .set("BRIDGE_TERMINAL_MODE", "unknown");
+    let exit = start_expecting_refusal(&config).await;
+    assert_ne!(exit.code, Some(0));
+    assert!(exit.stderr.contains("BRIDGE_TERMINAL_MODE"));
+}
+
+#[tokio::test]
+#[ignore = "requires bubblewrap and unprivileged user namespaces"]
+async fn sandbox_terminal_only_opens_a_workspace_shell() {
+    let workspace = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(workspace.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::write(workspace.path().join("input"), "workspace fixture").unwrap();
+    let (s, token) = paired_with(|config| {
+        config
+            .set("BRIDGE_TERMINAL", "1")
+            .set("BRIDGE_TERMINAL_MODE", "sandbox")
+            .set(
+                "BRIDGE_TERMINAL_WORKSPACE",
+                workspace.path().to_str().unwrap(),
+            )
+    })
+    .await;
+    let (_, devices, _) = s.bridge.admin(&["list-devices"]).await;
+    let device = devices.split_whitespace().next().unwrap();
+    assert_eq!(s.bridge.admin(&["grant-terminal", device]).await.0, 0);
+    let outside = s.home_path().join("outside");
+    std::fs::write(&outside, "bridge fixture").unwrap();
+    let (mut socket, _) = tokio_tungstenite::connect_async(ws_request(&s, Some(&token), false))
+        .await
+        .unwrap();
+    let command = format!(
+        "if test -r /work/input && test ! -e '{}' && test ! -S /run/docker.sock && test -z \"$HERMES_API_KEY\"; then echo written > /work/output && printf 'ORSIK-%s\\n' 'ISOLATED'; fi\n",
+        outside.display()
+    );
+    socket
+        .send(Message::Binary(command.into_bytes().into()))
+        .await
+        .unwrap();
+    let output = tokio::time::timeout(Duration::from_secs(8), async {
+        let mut output = String::new();
+        while let Some(Ok(message)) = socket.next().await {
+            if let Message::Binary(bytes) = message {
+                output.push_str(&String::from_utf8_lossy(&bytes));
+                if output.contains("ORSIK-ISOLATED") {
+                    break;
+                }
+            }
+        }
+        output
+    })
+    .await
+    .expect("sandbox shell responded");
+    assert!(output.contains("ORSIK-ISOLATED"), "{output:?}");
+    assert_eq!(
+        std::fs::read_to_string(workspace.path().join("output")).unwrap(),
+        "written\n"
+    );
+    socket.close(None).await.unwrap();
+}

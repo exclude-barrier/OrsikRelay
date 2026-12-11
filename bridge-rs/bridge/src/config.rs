@@ -309,16 +309,19 @@ pub fn files_root(env: &Env) -> Result<Option<PathBuf>, Refusal> {
     )? {
         return Ok(None);
     }
-    let root_error =
-        || Refusal::new("BRIDGE_FILES=1 needs BRIDGE_FILES_ROOT, an existing absolute directory");
-    let raw = env.get("BRIDGE_FILES_ROOT").map(|v| v.trim()).unwrap_or("");
+    data_root(env, "BRIDGE_FILES_ROOT").map(Some)
+}
+
+fn data_root(env: &Env, variable: &str) -> Result<PathBuf, Refusal> {
+    let root_error = || Refusal::new(format!("{variable} needs an existing absolute directory"));
+    let raw = env.get(variable).map(|v| v.trim()).unwrap_or("");
     let raw_path = Path::new(raw);
     if raw.is_empty() || !raw_path.is_absolute() || !raw_path.is_dir() {
         return Err(root_error());
     }
     let root = std::fs::canonicalize(raw_path).map_err(|_| root_error())?;
     if root == Path::new("/") {
-        return Err(Refusal::new("BRIDGE_FILES_ROOT must not be /"));
+        return Err(Refusal::new(format!("{variable} must not be /")));
     }
     let home = home_dir();
     let state_db = state_db_path(env);
@@ -350,22 +353,22 @@ pub fn files_root(env: &Env) -> Result<Option<PathBuf>, Refusal> {
     }
     for path in &protected {
         if inside(&root, &real_or_lexical(path)) {
-            return Err(Refusal::new(
-                "BRIDGE_FILES_ROOT must not contain the home folder, the bridge's own data or the Hermes home",
-            ));
+            return Err(Refusal::new(format!(
+                "{variable} must not contain the home folder, the bridge's own data or the Hermes home"
+            )));
         }
     }
     for path in &homes {
         if inside(&real_or_lexical(path), &root) {
-            return Err(Refusal::new(
-                "BRIDGE_FILES_ROOT must not lie inside the bridge or the Hermes home",
-            ));
+            return Err(Refusal::new(format!(
+                "{variable} must not lie inside the bridge or the Hermes home"
+            )));
         }
     }
-    Ok(Some(root))
+    Ok(root)
 }
 
-/// The fixed tmux attach argv when the terminal is on, else None.
+/// The fixed terminal launcher argv when the terminal is on, else None.
 pub fn terminal_command(env: &Env) -> Result<Option<Vec<String>>, Refusal> {
     if !parse_switch(
         env.get("BRIDGE_TERMINAL"),
@@ -374,6 +377,15 @@ pub fn terminal_command(env: &Env) -> Result<Option<Vec<String>>, Refusal> {
         return Ok(None);
     }
     let path = env.get("PATH").cloned().unwrap_or_default();
+    match env
+        .get("BRIDGE_TERMINAL_MODE")
+        .map(|v| v.trim())
+        .unwrap_or("")
+    {
+        "sandbox" => return sandbox_terminal(env, &path).map(Some),
+        "" | "host" => {}
+        _ => return Err(Refusal::new("BRIDGE_TERMINAL_MODE must be sandbox or host")),
+    }
     let tmux = which("tmux", &path);
     let setsid = which("setsid", &path);
     match (setsid, tmux) {
@@ -390,6 +402,117 @@ pub fn terminal_command(env: &Env) -> Result<Option<Vec<String>>, Refusal> {
             "BRIDGE_TERMINAL=1 needs tmux and setsid (util-linux) on the PATH",
         )),
     }
+}
+
+fn sandbox_terminal(env: &Env, path: &str) -> Result<Vec<String>, Refusal> {
+    use std::os::unix::fs::MetadataExt;
+    use std::process::{Command, Stdio};
+
+    let tools_missing = || Refusal::new("sandbox terminal needs bubblewrap and setsid on the PATH");
+    let bwrap = which("bwrap", path).ok_or_else(tools_missing)?;
+    let setsid = which("setsid", path).ok_or_else(tools_missing)?;
+    let workspace = data_root(env, "BRIDGE_TERMINAL_WORKSPACE")?;
+    let private = std::fs::metadata(&workspace)
+        .map(|metadata| {
+            metadata.uid() == unsafe { libc::geteuid() } && metadata.mode() & 0o077 == 0
+        })
+        .unwrap_or(false);
+    if !private {
+        return Err(Refusal::new(
+            "BRIDGE_TERMINAL_WORKSPACE must be owned by the bridge user and private (0700)",
+        ));
+    }
+    let workspace = workspace
+        .to_str()
+        .ok_or_else(|| Refusal::new("BRIDGE_TERMINAL_WORKSPACE must be a valid UTF-8 path"))?;
+    let args = sandbox_args(workspace);
+    // Verify that this service account can really create all namespaces.
+    // Failure refuses the isolated terminal rather than opening a host shell.
+    let available = Command::new(&bwrap)
+        .args(&args)
+        .arg("/bin/true")
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success());
+    if !available {
+        return Err(Refusal::new(
+            "sandbox terminal preflight failed: check bubblewrap and unprivileged user namespaces",
+        ));
+    }
+    let mut command = vec![
+        setsid.display().to_string(),
+        "--ctty".into(),
+        bwrap.display().to_string(),
+    ];
+    command.extend(args);
+    command.extend(["/bin/sh".into(), "-i".into()]);
+    Ok(command)
+}
+
+fn sandbox_args(workspace: &str) -> Vec<String> {
+    [
+        "--unshare-all",
+        "--unshare-user",
+        "--disable-userns",
+        "--die-with-parent",
+        "--cap-drop",
+        "ALL",
+        "--proc",
+        "/proc",
+        "--dev",
+        "/dev",
+        "--tmpfs",
+        "/tmp",
+        "--ro-bind",
+        "/bin",
+        "/bin",
+        "--ro-bind",
+        "/usr/bin",
+        "/usr/bin",
+        "--ro-bind",
+        "/usr/lib",
+        "/usr/lib",
+        "--ro-bind-try",
+        "/lib",
+        "/lib",
+        "--ro-bind-try",
+        "/lib64",
+        "/lib64",
+        "--ro-bind-try",
+        "/usr/lib64",
+        "/usr/lib64",
+        "--ro-bind-try",
+        "/usr/share/terminfo",
+        "/usr/share/terminfo",
+        "--ro-bind-try",
+        "/etc/ld.so.cache",
+        "/etc/ld.so.cache",
+        "--bind",
+        workspace,
+        "/work",
+        "--chdir",
+        "/work",
+        "--clearenv",
+        "--setenv",
+        "HOME",
+        "/work",
+        "--setenv",
+        "PATH",
+        "/usr/bin:/bin",
+        "--setenv",
+        "TERM",
+        "xterm-256color",
+        "--setenv",
+        "LANG",
+        "C.UTF-8",
+        "--",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
 
 /// `shutil.which`: the first executable regular file named `name` on `path`.

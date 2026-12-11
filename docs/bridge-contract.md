@@ -30,7 +30,9 @@ the master key replaced by `[redacted]`).
 | `BRIDGE_ENV_FILE` | extra env file, same 0600 rule. |
 | `BRIDGE_HOME`, `BRIDGE_STATE_DB` | store path, default `~/.local/orsik-mobile-bridge/state.db`. |
 | `BRIDGE_HOST_SERVICES` | up to 8 unit names `[A-Za-z0-9][A-Za-z0-9@_.-]{0,63}` (a `.service` suffix is dropped); default `hermes-gateway,orsik-mobile-bridge`. |
-| `BRIDGE_TERMINAL` | `1` on, `0`/empty off, anything else refused; on needs `tmux` and `setsid` on the PATH. |
+| `BRIDGE_TERMINAL` | `1` on, `0` or empty off. |
+| `BRIDGE_TERMINAL_MODE` | `host` or empty for tmux, `sandbox` for Bubblewrap with isolated process and network namespaces. Both require `setsid`. |
+| `BRIDGE_TERMINAL_WORKSPACE` | Required in sandbox mode: an existing private absolute directory owned by the bridge user and separate from Bridge or Hermes data. |
 | `BRIDGE_FILES`, `BRIDGE_FILES_ROOT` | `1` needs an existing absolute directory that is not `/`, does not contain the home folder, the bridge home, the store, the env files or the Hermes home, and does not lie inside the bridge or Hermes home. |
 | `BRIDGE_TRUST_TAILSCALE_IDENTITY` | `1`: the pairing rate limit keys on `Tailscale-User-Login` from loopback. |
 | `BRIDGE_PUBLIC_BASE_URL` | default base URL of the pairing deep link. |
@@ -125,7 +127,7 @@ Binary frames are bytes both ways; a text frame must be exactly
 `{"type":"resize","cols":1..500,"rows":1..300}`. Close codes: 1000 the shell
 ended, 1008 `protocol` (bad control message), 4401 `revoked`, 4403
 `terminal_revoked`. Messages up to 64 KiB. The child runs
-`setsid --ctty tmux new-session -A -s orsik` in a minimal environment
+`setsid --ctty tmux new-session -A -s orsik` in host mode, in a minimal environment
 (HOME, USER, LOGNAME, SHELL, PATH, TERM, LANG); closing ends the tmux client
 only.
 
