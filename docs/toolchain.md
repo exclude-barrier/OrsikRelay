@@ -2,8 +2,9 @@
 
 ## Required Tools
 
-The only authoritative source for all builds is the versioned Gradle wrapper
-(`./gradlew`, Gradle 9.8.1); a separate Gradle installation is not needed.
+Run Android builds with `./gradlew`. The
+[wrapper configuration](../gradle/wrapper/gradle-wrapper.properties) pins Gradle,
+and the [version catalog](../gradle/libs.versions.toml) pins the build plugins.
 
 - JDK `17` (e.g. Temurin), in the `PATH` or via `JAVA_HOME`
 - Android SDK (default location `~/Android/Sdk`, otherwise set `ANDROID_HOME`) with
@@ -62,11 +63,16 @@ Every build uses `--locked`.
 ```bash
 cd bridge-rs
 cargo fmt --all --check
-cargo clippy --locked --all-targets -- -D warnings
+cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked -p orsik-mobile-bridge          # unit tests
 cargo build --locked -p orsik-mobile-bridge
 cargo test --locked -p orsik-bridge-contract        # black-box contract suite
 bash tests/install-scripts.sh target/debug/orsik-mobile-bridge
 ```
+
+The required [Bridge CI job](../.github/workflows/bridge.yml) runs these checks
+on pull requests to `main`, using the locked release binary for the installer
+and contract tests. The [ingress workflow](../.github/workflows/bridge-ingress.yml)
+validates the Caddy and Nginx Proxy Manager examples.
 
 `cargo audit` runs nightly (`.github/workflows/bridge-audit.yml`).
