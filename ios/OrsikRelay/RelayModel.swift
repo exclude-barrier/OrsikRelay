@@ -16,12 +16,19 @@ final class RelayModel {
     private(set) var acting = false
     private(set) var storageUnavailable = false
     private(set) var notice: String?
+    private(set) var lostRun: LostRun?
     var address = ""
     var code = ""
     var draft = ""
     var steerText = ""
     private var nextOffset = 0
     private var attemptedApprovals: Set<String> = []
+    private var mayReleaseUnresolvedRun = false
+
+    var canReleaseRunLocally: Bool {
+        guard let run = profile?.run, !busy, !streaming, !acting else { return false }
+        return run.runID == nil || mayReleaseUnresolvedRun
+    }
 
     private var client: BridgeClient? {
         profile.map { BridgeClient(baseURL: $0.address, key: $0.key) }
@@ -92,6 +99,9 @@ final class RelayModel {
             sessions = []
             selected = nil
             history = []
+            clearComposer()
+            nextOffset = 0
+            canLoadMore = false
         }
     }
 
@@ -111,12 +121,12 @@ final class RelayModel {
     }
 
     func select(_ session: BridgeSession) async {
-        guard let client else { return }
+        guard let client, profile?.run == nil else { return }
         await operation {
             let messages = try await client.history(session.id)
             selected = session
             history = messages
-            draft = ""
+            clearComposer()
         }
     }
 
@@ -126,7 +136,7 @@ final class RelayModel {
             let session = try await client.createSession()
             selected = session
             history = []
-            draft = ""
+            clearComposer()
             try await refreshSessions()
         }
     }
@@ -157,15 +167,52 @@ final class RelayModel {
         }
         var shouldResume = false
         await operation {
-            let status = try await client.status(id)
+            lostRun = nil
+            mayReleaseUnresolvedRun = false
+            let (status, lost) = try await client.status(id)
             if status.terminal {
                 try await finish(client, lease: lease, status: status)
+            } else if status == .unknown {
+                if let lost, try await client.validateCapabilities() {
+                    lostRun = lost
+                    notice = "Hermes lost track of this run. Check the history before closing it."
+                } else {
+                    mayReleaseUnresolvedRun = true
+                    notice = "Hermes could not confirm the run. Check its status on the server before releasing it here."
+                }
             } else {
                 notice = status.rawValue.replacingOccurrences(of: "_", with: " ")
-                shouldResume = resume && status != .unknown
+                shouldResume = resume
             }
         }
         if shouldResume { await follow(client, lease: lease, message: nil) }
+    }
+
+    func releaseRunLocally() {
+        guard canReleaseRunLocally else { return }
+        do {
+            let text = pendingMessage
+            try clearRun()
+            clearComposer()
+            draft = text ?? ""
+            notice = "The local lock was released. Check Hermes for the original run before sending again."
+        } catch {
+            notice = display(error)
+        }
+    }
+
+    func resolveLostRun(_ target: LostRun) async {
+        guard let client, let lease = profile?.run, lease.runID == target.id,
+              lostRun == target else { return }
+        await operation {
+            lostRun = nil
+            do {
+                try await client.resolveUnknown(target)
+                try await finish(client, lease: lease, status: .interrupted)
+            } catch {
+                notice = "Could not confirm the resolution. Check the run status before trying again."
+            }
+        }
     }
 
     func decide(allow: Bool) async {
@@ -229,8 +276,10 @@ final class RelayModel {
         nextOffset = sessions.count
         canLoadMore = sessions.count == 30
         if let run = profile?.run, selected?.id != run.sessionID {
+            let messages = try await client.history(run.sessionID)
             selected = sessions.first { $0.id == run.sessionID } ?? BridgeSession(id: run.sessionID, title: nil)
-            history = try await client.history(run.sessionID)
+            history = messages
+            clearComposer()
         }
     }
 
@@ -254,6 +303,16 @@ final class RelayModel {
         profile.run = nil
         try save(profile)
         approval = nil
+        lostRun = nil
+        mayReleaseUnresolvedRun = false
+    }
+
+    private func clearComposer() {
+        draft = ""
+        steerText = ""
+        pendingMessage = nil
+        answer = ""
+        attemptedApprovals = []
     }
 
     private func save(_ updated: BridgeProfile) throws {

@@ -4,7 +4,9 @@ use orsik_bridge_contract::{Reply, Setup, frame};
 use serde_json::{Value, json};
 
 const SESSION: &str = "ios-smoke";
+const OTHER_SESSION: &str = "ios-other";
 const RUN: &str = "run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const LOST_RUN: &str = "run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 fn event(name: &str, seq: i32, fields: Value) -> String {
     let mut payload = json!({"session_id": SESSION, "run_id": RUN, "seq": seq, "ts": 1});
@@ -32,7 +34,18 @@ async fn main() {
     hermes.reply(
         "GET",
         "/api/sessions",
-        Reply::json(200, json!({"object":"list","data":[session]})),
+        Reply::json(
+            200,
+            json!({"object":"list","data":[session, {"id":OTHER_SESSION}]}),
+        ),
+    );
+    hermes.reply(
+        "GET",
+        &format!("/api/sessions/{OTHER_SESSION}/messages"),
+        Reply::json(
+            200,
+            json!({"object":"list","session_id":OTHER_SESSION,"data":[]}),
+        ),
     );
     hermes.reply(
         "POST",
@@ -81,6 +94,20 @@ async fn main() {
             &event("run.completed", 5, json!({})),
             &event("done", 6, json!({})),
         ]),
+    );
+    hermes.reply(
+        "GET",
+        &format!("/v1/runs/{LOST_RUN}"),
+        Reply::json(
+            200,
+            json!({"object":"hermes.run","run_id":LOST_RUN,"status":"unknown",
+                   "admission_id":"test-admission","execution_generation":2}),
+        ),
+    );
+    hermes.reply(
+        "POST",
+        &format!("/v1/runs/{LOST_RUN}/resolve-unknown"),
+        Reply::json(200, json!({"run_id":LOST_RUN,"status":"interrupted"})),
     );
     let code = setup.bridge.pairing_code().await;
     std::fs::write(
