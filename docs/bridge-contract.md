@@ -128,8 +128,9 @@ Binary frames are bytes both ways; a text frame must be exactly
 ended, 1008 `protocol` (bad control message), 4401 `revoked`, 4403
 `terminal_revoked`. Messages up to 64 KiB. The child runs
 `setsid --ctty tmux new-session -A -s orsik` in host mode, in a minimal environment
-(HOME, USER, LOGNAME, SHELL, PATH, TERM, LANG); closing ends the tmux client
-only.
+(HOME, USER, LOGNAME, SHELL, PATH, TERM, LANG); closing detaches the client.
+Sandbox mode launches a fresh shell in Bubblewrap. Closing ends that shell
+and its processes. Workspace files persist across visits.
 
 ## Files and projects
 

@@ -77,10 +77,10 @@ followed only through the filtered session stream.
 
 ## 4. Single-Owner Delegation (Residual Risk)
 
-Product decision (2026-10-25): retain the full server shell with an explicit
-local grant per device. A project-only sandbox is not enabled. The public
-device UUID can be copied from the app's server profile menu for comparison
-with the operator inventory; this path reads only non-secret metadata.
+A device needs an explicit local terminal grant for either host mode or the
+[isolated workspace mode](bridge-installation.md#2b-optional-server-terminal).
+The public device UUID can be copied from the server profile menu for
+comparison with the operator inventory.
 
 The official Hermes API has **no** resource ownership per device. Every
 paired device acts as a delegate of the one owner across **all**
