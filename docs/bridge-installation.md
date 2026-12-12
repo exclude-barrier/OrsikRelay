@@ -312,22 +312,26 @@ BRIDGE_ENV_FILE=$BRIDGE_HOME/bridge.env \
   target is not overwritten but stored as
   `state.db.pre-v<version>.<timestamp>.bak`. If the backup fails,
   the bridge does **not** open the store and migrates nothing.
-- **Restore:** stop the bridge, remove any existing `state.db-wal` and
-  `state.db-shm` next to the target (otherwise SQLite mixes the old WAL into
-  the restored backup), copy the backup over `$BRIDGE_STATE_DB` (or
-  set the backup itself as `BRIDGE_STATE_DB`), start the bridge, then
-  check `admin list-devices`.
-- **Rollback after a schema migration:** only by restoring the
-  pre-migration backup (stop the bridge → copy the backup over `BRIDGE_STATE_DB`
-  → start the old bridge version). An older bridge cannot open an already
-  migrated store: it refuses a newer schema
-  fail-closed. Without a pre-migration backup there is no rollback path.
+- **Restore:** prepare a fresh database from the backup. The command keeps the
+  bridge's server identity when present and resets device keys, terminal grants
+  and pairing codes. It writes a new 0600 file and refuses to replace an
+  existing destination.
 
-⚠️ **WARNING:** A restore restores the **authorization state at the
-backup time**. Revokes are deleted rows in the store, not a
-revocation log; therefore devices that were revoked **after** the backup are
-valid again after the restore. After **every** restore, check `admin list-devices`
-and revoke affected devices again with `admin revoke-device <device_id>`.
+  ```sh
+  "$BRIDGE_HOME/bin/orsik-mobile-bridge" admin prepare-restore \
+    "$BRIDGE_HOME/state.db.bak" "$BRIDGE_HOME/state.restored.db"
+  ```
+
+  Stop the bridge, point `BRIDGE_STATE_DB` at the new file, then start the bridge.
+  Pair each authorized device again and re-grant terminal access only where
+  needed. Using a new filename keeps the former database and its SQLite
+  sidecars together for inspection.
+
+- **Rollback after a schema migration:** use a fresh database for the older
+  binary and pair again when it cannot read the prepared store. A raw file
+  rollback to a pre-migration backup also rolls back authorization. Keep such
+  a database offline until all historic keys, codes and terminal grants have
+  been removed.
 
 ## 7. Verified Path (build-host, 2026-10-10)
 

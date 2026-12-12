@@ -365,3 +365,74 @@ async fn the_store_is_private() {
         & 0o777;
     assert_eq!(mode, 0o600);
 }
+
+#[tokio::test]
+async fn a_prepared_restore_preserves_identity_without_restoring_authorization() {
+    let s = Setup::new().await;
+    let identity = s.bridge.get("/v1/server", None).send().await.unwrap();
+    let identity: serde_json::Value = identity.json().await.unwrap();
+    let (token, credential) = s.bridge.pair().await;
+    let device = credential["device_id"].as_str().unwrap();
+    assert_eq!(s.bridge.admin(&["grant-terminal", device]).await.0, 0);
+    let unused = s.bridge.pairing_code().await;
+
+    let source = s.home_path().join("before-revocation.db");
+    let restored = s.home_path().join("restored.db");
+    let source = source.to_str().unwrap();
+    let restored = restored.to_str().unwrap();
+    assert_eq!(s.bridge.admin(&["backup", source]).await.0, 0);
+    assert_eq!(s.bridge.admin(&["revoke-device", device]).await.0, 0);
+
+    let (code, _, error) = s.bridge.admin(&["prepare-restore", source, restored]).await;
+    assert_eq!(code, 0, "{error}");
+    assert_ne!(
+        s.bridge
+            .admin(&["prepare-restore", source, restored])
+            .await
+            .0,
+        0,
+        "an existing destination must never be replaced"
+    );
+
+    let bridge = Bridge::start(
+        BridgeConfig::new(&s.hermes, &s.home_path()).set("BRIDGE_STATE_DB", restored),
+    )
+    .await;
+    let restored_identity = bridge.get("/v1/server", None).send().await.unwrap();
+    assert_eq!(
+        restored_identity.json::<serde_json::Value>().await.unwrap(),
+        identity
+    );
+    assert_eq!(bridge.admin(&["list-devices"]).await.1.trim(), "");
+    assert_eq!(
+        error_code(
+            bridge
+                .get("/v1/capabilities", Some(&token))
+                .send()
+                .await
+                .unwrap()
+        )
+        .await,
+        (401, "invalid_credentials".into())
+    );
+    let old_pairing = bridge
+        .post("/v1/devices/pair", None)
+        .json(&json!({"code": unused}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        error_code(old_pairing).await,
+        (400, "pairing_code_invalid".into())
+    );
+    let (new_token, _) = bridge.pair().await;
+    assert_eq!(
+        bridge
+            .get("/v1/capabilities", Some(&new_token))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
+}

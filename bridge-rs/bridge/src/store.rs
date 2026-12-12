@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde_json::Value;
 
 use crate::core::{self, DeviceRecord};
@@ -86,6 +86,73 @@ fn migrate_v1_to_v2(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "ALTER TABLE devices ADD COLUMN terminal_allowed INTEGER NOT NULL DEFAULT 0 CHECK (terminal_allowed IN (0, 1))",
     )
+}
+
+const CREATE_IDENTITY: &str = "CREATE TABLE IF NOT EXISTS bridge_identity (                 id INTEGER PRIMARY KEY CHECK (id = 1), server_id TEXT NOT NULL)";
+
+/// Prepare a new store with the backup's identity and empty authorization tables.
+pub fn prepare_restore(source: &Path, dest: &Path) -> Result<()> {
+    let invalid = unavailable("restore source is not a readable bridge backup");
+    let source =
+        Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(&invalid)?;
+    let version: i64 = source
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(&invalid)?;
+    let tables: i64 = source
+        .query_row(
+            "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name IN ('devices', 'pairing_codes')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(&invalid)?;
+    if !(1..=SCHEMA_VERSION).contains(&version) || tables != 2 {
+        return Err(StoreUnavailable("unsupported bridge backup schema".into()));
+    }
+    let has_identity: bool = source
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'bridge_identity')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(&invalid)?;
+    let identity: Option<String> = if has_identity {
+        source
+            .query_row(
+                "SELECT server_id FROM bridge_identity WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(&invalid)?
+    } else {
+        None
+    };
+    if identity
+        .as_ref()
+        .is_some_and(|id| id.len() != 32 || !id.bytes().all(|c| c.is_ascii_hexdigit()))
+    {
+        return Err(StoreUnavailable("invalid server identity in backup".into()));
+    }
+
+    let failed = unavailable("could not initialize the restored store");
+    let clean = Connection::open_in_memory().map_err(&failed)?;
+    migrate_v0_to_v1(&clean).map_err(&failed)?;
+    migrate_v1_to_v2(&clean).map_err(&failed)?;
+    clean
+        .pragma_update(None, "user_version", SCHEMA_VERSION)
+        .map_err(&failed)?;
+    if let Some(identity) = identity {
+        clean.execute_batch(CREATE_IDENTITY).map_err(&failed)?;
+        clean
+            .execute(
+                "INSERT INTO bridge_identity (id, server_id) VALUES (1, ?)",
+                params![identity],
+            )
+            .map_err(&failed)?;
+    }
+    write_backup(&clean, dest).map_err(|_| {
+        StoreUnavailable("could not create restore file; choose a new destination".into())
+    })
 }
 
 /// Write a 0600 snapshot to `dest` via a temp file and a hard link, so
@@ -410,10 +477,7 @@ impl Store {
     pub fn server_id(&self) -> Result<String> {
         let conn = self.conn.lock().unwrap();
         let run = || -> rusqlite::Result<String> {
-            conn.execute_batch(
-                "CREATE TABLE IF NOT EXISTS bridge_identity (\
-                 id INTEGER PRIMARY KEY CHECK (id = 1), server_id TEXT NOT NULL)",
-            )?;
+            conn.execute_batch(CREATE_IDENTITY)?;
             let candidate = uuid::Uuid::new_v4().simple().to_string();
             conn.execute(
                 "INSERT OR IGNORE INTO bridge_identity (id, server_id) VALUES (1, ?)",
