@@ -49,9 +49,9 @@ under **⋮ → Settings → Language**.*
   light and dark theme, large fonts and landscape keyboards.
 - **Server at a glance:** live CPU, RAM, GPU and service values on Home, read
   by the bridge itself.
-- **Server terminal (opt-in):** a real shell in a tmux session on the server,
-  behind the device credential on every visit; off unless the server admin
-  sets `BRIDGE_TERMINAL=1` ([details](docs/bridge-installation.md#2b-optional-server-terminal)).
+- **Server terminal (opt-in):** an isolated workspace shell or a shared tmux
+  session on the server. Each device needs an explicit terminal grant.
+  [Setup and permissions](docs/bridge-installation.md#2b-optional-server-terminal).
 - **Files and projects (opt-in, read-only):** browse one server folder, preview
   text and images, save a file to the phone, and see the git projects in it
   with branch, changes and last commit; off unless the server admin sets

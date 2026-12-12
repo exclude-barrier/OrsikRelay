@@ -125,24 +125,34 @@ a note. After an installation it reminds you of `./install.sh --check`.
 
 ## 2b. Optional: server terminal
 
-The app's **Terminal** opens a real shell on the server – only when you switch
-it on:
+The app's **Terminal** opens a server shell for devices with an explicit
+`admin grant-terminal DEVICE_ID`. It defaults to off.
 
+For an isolated terminal, install a Bubblewrap build with `--disable-userns`
+support and use a private workspace owned by the bridge user:
+
+```sh
+install -d -m 700 "$HOME/orsik-terminal"
 ```
-# in bridge.env, then restart the bridge
+
+Set these values in `bridge.env` and restart the bridge:
+
+```dotenv
 BRIDGE_TERMINAL=1
+BRIDGE_TERMINAL_MODE=sandbox
+BRIDGE_TERMINAL_WORKSPACE=/home/USER/orsik-terminal
 ```
 
-- It needs `tmux` and util-linux `setsid` on the bridge's PATH (`apt install
-  tmux`); without them the bridge does not start, and `install.sh --check`
-  says so. Any value other than `0`, `1` or empty is refused.
-- The shell runs **as the bridge user, without Hermes approvals**. Whatever
-  that user may do, a paired phone may do: in the `docker` group that is
-  root-equivalent. The systemd unit sets `NoNewPrivileges=true`, so `sudo`
-  does not work in it.
-- Every phone attaches to the same tmux session `orsik`. Leaving the screen
-  only detaches; the session keeps running until you exit it or the bridge
-  restarts (the session lives in the bridge's service).
+- Sandbox mode needs Bubblewrap, util-linux `setsid` and unprivileged user
+  namespaces permitted for the bridge service. Startup tests the same
+  sandbox configuration. A failed preflight refuses startup.
+- Each visit gets a fresh shell with no network, a private process namespace,
+  minimal devices, temporary storage and read-only system binaries and libraries.
+  The chosen workspace is writable and persists across visits. Keep it
+  dedicated to terminal files, including its sockets and hardlinks.
+- Existing installations with `BRIDGE_TERMINAL_MODE=host` or no mode use the
+  shared tmux session `orsik` and require tmux and util-linux `setsid`.
+  That mode grants the shell the bridge user's filesystem and network access.
 - The app asks for the phone's screen lock (fingerprint, PIN, pattern) on
   every visit and every return from the background, and never reconnects on
   its own.
