@@ -340,11 +340,11 @@ class ChatDraftRepositoryTest {
         // Let the queued clear job start: it reaches the real (non-
         // virtualized) IO store call while the save finishes.
         advance(this)
-        // Wait until the clearProfile store call has COMPLETED, then assert
-        // the final state.
+        // Let the test dispatcher resume the save and release the mutex
+        // while waiting for the queued profile clear to finish.
         assertTrue(
             "the profile clear must complete",
-            store.clearFinished.await(10, TimeUnit.SECONDS)
+            withContext(Dispatchers.IO) { store.clearFinished.await(10, TimeUnit.SECONDS) }
         )
 
         assertNull(
