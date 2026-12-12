@@ -20,8 +20,10 @@ and `docs/release.md`.
   `di/AppDependencies.kt` and cached process-wide in `AppDependenciesHolder`.
   `HermesNavHost` resolves `AppDependenciesHolder.get(...)` as needed;
   test injections bypass the cache and build an isolated graph.
-- Wrapper `9.8.1`, Kotlin `2.4.21`, AGP `9.4.1`, Compose BOM `2026.09.00`,
-  `minSdk 26`, `compileSdk 37`, `targetSdk 36`, JDK 17.
+- The [Gradle wrapper](../gradle/wrapper/gradle-wrapper.properties) pins Gradle.
+  The [version catalog](../gradle/libs.versions.toml) pins Kotlin, AGP and the
+  Compose BOM. The [app build script](../app/build.gradle.kts) declares the SDK
+  levels and JVM target.
 
 ## 2. Layers
 

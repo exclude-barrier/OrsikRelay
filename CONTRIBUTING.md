@@ -60,11 +60,11 @@ Before opening a pull request, please run locally:
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
-(cd bridge-rs && cargo test --locked -p orsik-mobile-bridge && cargo build --locked -p orsik-mobile-bridge && cargo test --locked -p orsik-bridge-contract)
 ```
 
-and, if you changed UI or Android behavior, the instrumented tests on an
-emulator (see README). Add or update tests for the behavior you change.
+For changes to the bridge, run the [Rust checks](docs/toolchain.md#bridge-rust).
+For UI or Android behavior changes, run the instrumented tests on an emulator
+(see README). Add or update tests for the behavior you change.
 
 All CI checks must pass before a pull request is merged into `main`:
 
