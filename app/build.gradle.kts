@@ -63,12 +63,13 @@ android {
 
     buildTypes {
         debug {
-            // Report-only JaCoCo coverage for JVM unit tests (AGP built-in);
-            // no coverage threshold gate. Instrumentation coverage stays off.
+            // CI checks selected packages in the JVM JaCoCo report.
             enableUnitTestCoverage = true
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = providers.gradleProperty("orsik.minifyRelease")
+                .map(String::toBooleanStrict)
+                .getOrElse(false)
             if (releaseSigningValues.all { it != null }) {
                 signingConfig = signingConfigs.getByName("release")
             }
