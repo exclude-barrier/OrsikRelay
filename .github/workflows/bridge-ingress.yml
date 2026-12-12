@@ -1,9 +1,7 @@
-name: Bridge contract
+name: Bridge ingress examples
 
-# Black-box Mobile-v1 contract suite (bridge-rs/contract). It starts the
-# bridge as a process against a fake Hermes and checks the behaviour over
-# HTTP only; it froze the Python bridge's behaviour before the Rust port.
-# Plus the installer checks and the two reverse proxy examples.
+# Validate the two reverse proxy examples. The Mobile-v1 contract suite
+# runs in the required Bridge CI job.
 on:
   push:
     branches: [ main ]
@@ -14,41 +12,6 @@ permissions:
   contents: read
 
 jobs:
-  contract-rust:
-    name: Contract suite against the Rust bridge
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Rust toolchain from rust-toolchain.toml
-        working-directory: bridge-rs
-        run: rustup show active-toolchain || rustup toolchain install
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            bridge-rs/target
-          key: bridge-rs-${{ runner.os }}-${{ hashFiles('bridge-rs/Cargo.lock', 'bridge-rs/rust-toolchain.toml') }}
-      - name: Format
-        working-directory: bridge-rs
-        run: cargo fmt --all --check
-      - name: Clippy
-        working-directory: bridge-rs
-        run: cargo clippy --locked --all-targets -- -D warnings
-      - name: Unit tests
-        working-directory: bridge-rs
-        run: cargo test --locked -p orsik-mobile-bridge
-      - name: Installer checks (install, check, update, rollback, checksum)
-        run: |
-          cargo build --locked --manifest-path bridge-rs/Cargo.toml -p orsik-mobile-bridge
-          bash bridge-rs/tests/install-scripts.sh bridge-rs/target/debug/orsik-mobile-bridge
-      - name: Contract suite against the Rust bridge
-        working-directory: bridge-rs
-        run: |
-          cargo build --locked -p orsik-mobile-bridge
-          BRIDGE_CMD="$PWD/target/debug/orsik-mobile-bridge" cargo test --locked -p orsik-bridge-contract
-
   caddy-example:
     name: Public ingress example validates
     runs-on: ubuntu-latest
