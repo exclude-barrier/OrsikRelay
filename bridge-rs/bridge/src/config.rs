@@ -309,11 +309,16 @@ pub fn files_root(env: &Env) -> Result<Option<PathBuf>, Refusal> {
     )? {
         return Ok(None);
     }
-    data_root(env, "BRIDGE_FILES_ROOT").map(Some)
+    data_root(
+        env,
+        "BRIDGE_FILES_ROOT",
+        "BRIDGE_FILES=1 needs BRIDGE_FILES_ROOT, an existing absolute directory",
+    )
+    .map(Some)
 }
 
-fn data_root(env: &Env, variable: &str) -> Result<PathBuf, Refusal> {
-    let root_error = || Refusal::new(format!("{variable} needs an existing absolute directory"));
+fn data_root(env: &Env, variable: &str, missing_directory: &str) -> Result<PathBuf, Refusal> {
+    let root_error = || Refusal::new(missing_directory);
     let raw = env.get(variable).map(|v| v.trim()).unwrap_or("");
     let raw_path = Path::new(raw);
     if raw.is_empty() || !raw_path.is_absolute() || !raw_path.is_dir() {
@@ -411,7 +416,11 @@ fn sandbox_terminal(env: &Env, path: &str) -> Result<Vec<String>, Refusal> {
     let tools_missing = || Refusal::new("sandbox terminal needs bubblewrap and setsid on the PATH");
     let bwrap = which("bwrap", path).ok_or_else(tools_missing)?;
     let setsid = which("setsid", path).ok_or_else(tools_missing)?;
-    let workspace = data_root(env, "BRIDGE_TERMINAL_WORKSPACE")?;
+    let workspace = data_root(
+        env,
+        "BRIDGE_TERMINAL_WORKSPACE",
+        "BRIDGE_TERMINAL_WORKSPACE needs an existing absolute directory",
+    )?;
     let private = std::fs::metadata(&workspace)
         .map(|metadata| {
             metadata.uid() == unsafe { libc::geteuid() } && metadata.mode() & 0o077 == 0
