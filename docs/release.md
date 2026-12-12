@@ -261,30 +261,13 @@ Required checks (exact check names, i.e. the job names from the workflows):
 | Bridge CI | `Bridge tests and reproducible build` |
 | Android CI | `Release build, SBOM and provenance` |
 
-Bridge CI runs without a path filter on every push/PR against `main` (approx. 30 s),
-so that the required check always reports; a path-filtered required check
-would remain permanently "pending" for PRs outside `bridge/`.
+Bridge CI runs without a path filter on every push or pull request to `main`.
+The required job checks formatting, Clippy, unit tests, the installer and the
+Mobile-v1 contract, and uploads the locked release binary and checksum.
 
-**Status: currently NOT active.** The repository is private and on the
-Free plan. GitHub responds to the branch protection call with HTTP 403
-("Upgrade to GitHub Pro or make this repository public to enable this
-feature."). Rulesets with required checks are for private repositories
-likewise available only from Pro/Team.
-
-The payload is prepared at `.github/branch-ruleset-main.json`. After
-a plan upgrade or making it public, the owner runs exactly this
-command once:
-
-```bash
-gh api --method POST repos/exclude-barrier/OrsikRelay/rulesets \
-  --input .github/branch-ruleset-main.json
-```
-
-Check:
-
-```bash
-gh api repos/exclude-barrier/OrsikRelay/rulesets
-```
+The `main-protection` ruleset is active on the public repository. Its
+[versioned definition](../.github/branch-ruleset-main.json) records the required
+check names.
 
 ## Explicitly NOT Implemented
 
