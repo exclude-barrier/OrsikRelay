@@ -27,31 +27,35 @@ the SDK packages and the Gradle wrapper, and reports emulator components only as
 note. Output per check `OK`/`WARN`/`FAIL`, at the end `ENVIRONMENT-OK`
 (exit 0) or `ENVIRONMENT-FAIL (<n>)` (exit 1).
 
-## Coverage (Report, No Gate)
+## JVM coverage
 
 ```bash
 ./gradlew :app:createDebugUnitTestCoverageReport
+python3 scripts/check-risk-coverage.py app/build/reports/coverage/test/debug/report.xml
 ```
 
-Generates the JaCoCo HTML/XML report of the JVM unit tests under
-`app/build/reports/coverage/test/debug/` (`report.xml` for machine evaluation).
-The `debug` build type enables `enableUnitTestCoverage = true` for this (AGP's own
-JaCoCo). The step is a pure report and **not a threshold gate**; CI uploads
-it via the existing `app/build/reports/**` upload. Instrumentation
-coverage (`enableAndroidTestCoverage`) is deliberately **not** enabled.
+Android CI uploads the JaCoCo report and checks three packages whose code
+handles run ownership, network validation or message state. The floors leave
+room for small variation from the measured baseline.
 
-Baseline (`:app:testDebugUnitTest` + coverage, 823 tests, 0 failures,
-as of 2026-10-16, base `main@f1311d1`):
-
-| Area | LINE | BRANCH |
+| Package | Baseline line / branch | Minimum line / branch |
 | --- | --- | --- |
-| Overall | 52.8 % | 55.3 % |
-| `io.github.excludebarrier.orsikrelay.domain.run` | 94.6 % | 84.4 % |
-| `io.github.excludebarrier.orsikrelay.network` | 88.4 % | 83.6 % |
-| `io.github.excludebarrier.orsikrelay.data.message` | 95.4 % | 86.0 % |
+| `domain.run` | 92.08% / 85.56% | 88% / 80% |
+| `network` | 91.97% / 87.26% | 85% / 80% |
+| `data.message` | 95.68% / 87.04% | 90% / 82% |
 
-Thresholds are introduced only after a risk-based assessment, not
-automatically based on this baseline.
+The baseline comes from the
+[Android CI report for PR #156](https://github.com/exclude-barrier/OrsikRelay/actions/runs/48766779430).
+Instrumentation coverage is outside these JVM floors.
+
+## Release minification evaluation
+
+Build a minified release with
+`./gradlew -Porsik.minifyRelease=true :app:bundleRelease :app:assembleRelease`.
+The release job reports the APK and AAB size difference, checks the R8 mapping
+output and verifies the APK signature. Published CI artifacts use the
+standard release configuration. Enabling minification for distribution
+requires a device smoke test of pairing, session streaming and recovery.
 
 ## Bridge (Rust)
 

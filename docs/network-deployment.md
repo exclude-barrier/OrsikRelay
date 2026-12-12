@@ -37,6 +37,22 @@ HTTPS client.
 - No request/response body logs, keys, session contents, or private server data in telemetry or crash reports.
 - No automatic retry of writing or risky requests.
 
+## TLS trust decision
+
+Android and iOS use their operating system’s TLS trust store and hostname
+verification. Keep that policy for self-hosted bridges reached via WireGuard
+or Tailscale Serve. Leaf-certificate pins would make normal certificate
+renewals an app configuration event. Public-key pins would need a secure
+out-of-band bootstrap, backup pins and a rollover mechanism for every
+configured hostname. Trust on first use would give the initial pairing
+weaker identity guarantees than the current TLS check.
+
+Android’s saved bridge identity can verify an alternate endpoint after
+TLS succeeds. It identifies the bridge and complements hostname validation.
+Client certificates on a public ingress authenticate the device to the proxy.
+A managed deployment with an independent key-rotation channel can revisit
+per-profile pins as a distinct feature.
+
 ## Supported deployment patterns
 
 ### 1. LAN with HTTPS
