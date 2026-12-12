@@ -1,9 +1,8 @@
 name: Bridge CI
 
-# Reproducible gate for the Orsik Mobile Bridge (Rust, bridge-rs/): the
-# locked release build, the unit tests, a checksum and the binary as an
-# artifact. No deployment, no secrets.
-
+# Required gate for the Rust bridge. It runs formatting, Clippy, unit,
+# installer and Mobile-v1 contract checks, then publishes the locked
+# release binary with its checksum.
 # No path filter: the job is a required status check for `main`
 # (docs/release.md "Branch-Governance"), and a path-filtered required check
 # never reports on PRs outside the bridge and blocks them.
@@ -35,10 +34,20 @@ jobs:
             ~/.cargo/git
             bridge-rs/target
           key: bridge-release-${{ runner.os }}-${{ hashFiles('bridge-rs/Cargo.lock', 'bridge-rs/rust-toolchain.toml') }}
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Unit tests
         run: cargo test --locked -p orsik-mobile-bridge
       - name: Release build from the locked graph
         run: cargo build --locked --release -p orsik-mobile-bridge
+      - name: Installer checks
+        run: bash tests/install-scripts.sh target/release/orsik-mobile-bridge
+      - name: Mobile-v1 contract suite against the release binary
+        run: |
+          BRIDGE_CMD="$PWD/target/release/orsik-mobile-bridge" \
+            cargo test --locked -p orsik-bridge-contract
       - name: Checksum
         run: |
           mkdir -p dist
