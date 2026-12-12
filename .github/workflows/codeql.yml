@@ -46,6 +46,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Cache Gradle dependencies; the compile step still traces Kotlin
+          # from a fresh checkout with both Gradle build caches disabled.
+          cache: gradle
 
       - name: Set up Android SDK
         if: matrix.language == 'java-kotlin'
