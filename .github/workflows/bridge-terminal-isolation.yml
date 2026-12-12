@@ -1,0 +1,32 @@
+name: Bridge terminal isolation
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['bridge-rs/**', '.github/workflows/bridge-terminal-isolation.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    name: Bubblewrap terminal smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: bridge-rs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install bubblewrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y bubblewrap
+      - name: Build and verify the isolated PTY
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo build --locked -p orsik-mobile-bridge
+          BRIDGE_CMD="$PWD/target/debug/orsik-mobile-bridge" \
+            cargo test --locked -p orsik-bridge-contract --test host_files_terminal \
+              sandbox_terminal_only_opens_a_workspace_shell -- --ignored --exact
