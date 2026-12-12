@@ -25,7 +25,11 @@ val releaseSigningValues = releaseSigningVariables.map { name ->
 
 android {
     namespace = "io.github.excludebarrier.orsikrelay"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.excludebarrier.orsikrelay"

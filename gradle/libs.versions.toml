@@ -1,10 +1,10 @@
 [versions]
 agp = "9.5.1"
 kotlin = "2.4.21"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 activityCompose = "1.10.1"
 navigationCompose = "2.10.2"
-biometric = "1.1.0"
+biometric = "1.4.0"
 webkit = "1.18.0"
 # biometric 1.1.0 pulls fragment 1.2.5, whose FragmentActivity rejects the
 # request codes of ActivityResultRegistry (activity 1.2+): issue #51.
@@ -19,7 +19,7 @@ json = "20260814"
 coroutines = "1.11.0"
 markdownRenderer = "0.46.0"
 materialIconsCore = "1.7.8"
-camerax = "1.6.2"
+camerax = "1.7.0"
 zxing = "3.5.4"
 cyclonedx = "3.5.1"
 
