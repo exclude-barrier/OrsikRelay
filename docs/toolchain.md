@@ -8,7 +8,7 @@ and the [version catalog](../gradle/libs.versions.toml) pins the build plugins.
 
 - JDK `17` (e.g. Temurin), in the `PATH` or via `JAVA_HOME`
 - Android SDK (default location `~/Android/Sdk`, otherwise set `ANDROID_HOME`) with
-  - Android platform `37` (`platforms;android-37.0`; target platform remains `targetSdk 36`)
+  - Android platform `37.1` (`platforms;android-37.1`; target platform remains `targetSdk 36`)
   - Build Tools `36.1.0`
   - Platform Tools
 - for instrumentation tests only: Android emulator, an API 36 system image
