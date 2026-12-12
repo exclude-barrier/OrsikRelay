@@ -59,11 +59,21 @@ bridge/install.sh [--update] [--systemd] [/path/to/bridge/source]
 The release workflow (`.github/workflows/bridge-release.yml`) builds the binary
 from the tag with the locked dependencies (`bridge-rs/Cargo.lock`), runs the
 unit and installer tests, and attaches the archive, its checksum and a GitHub
-build-provenance attestation to the release. To check where a downloaded
-archive came from:
+build-provenance attestation to the release. To verify provenance before
+running the binary, choose a published tag and check out that exact tag:
 
 ```sh
-gh attestation verify orsik-mobile-bridge-x86_64-linux.tar.gz --repo exclude-barrier/OrsikRelay
+TAG=v0.1.0-alpha.22.3  # Choose the published tag to install.
+git checkout --detach "refs/tags/$TAG"
+ASSET=orsik-mobile-bridge-x86_64-linux.tar.gz
+WORK="$(mktemp -d)"
+gh release download "$TAG" --repo exclude-barrier/OrsikRelay \
+  --pattern "$ASSET" --pattern "$ASSET.sha256" --dir "$WORK" &&
+  (cd "$WORK" && sha256sum --strict -c "$ASSET.sha256") &&
+  gh attestation verify "$WORK/$ASSET" --repo exclude-barrier/OrsikRelay \
+    --source-ref "refs/tags/$TAG" --signer-workflow exclude-barrier/OrsikRelay/.github/workflows/bridge-release.yml &&
+  tar -xzf "$WORK/$ASSET" -C "$WORK" --no-same-owner --no-same-permissions orsik-mobile-bridge &&
+  ORSIK_BINARY="$WORK/orsik-mobile-bridge" bridge/install.sh --systemd
 ```
 
 Dependencies change only deliberately (`cargo update -p <crate>` plus a review
