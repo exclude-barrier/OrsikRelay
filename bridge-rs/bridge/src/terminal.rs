@@ -1,8 +1,7 @@
-//! Interactive terminal: one PTY per WebSocket, attached to a tmux session
-//! (Python `terminal.py` + `_handle_terminal`). Off unless BRIDGE_TERMINAL=1
-//! and the operator granted the device. The child gets a minimal login-like
-//! environment, never the bridge's own (no Hermes key). Closing the socket
-//! ends only the tmux client; the tmux session stays.
+//! One PTY per WebSocket, with a host tmux session or an isolated shell.
+//! Both modes require an explicit device grant. The launcher starts with
+//! a minimal environment, and sandbox mode further restricts it and starts
+//! a fresh shell on each connection.
 
 use std::ffi::CStr;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
@@ -108,8 +107,8 @@ impl Pty {
                 &mut master,
                 &mut slave,
                 std::ptr::null_mut(),
-                std::ptr::null(),
-                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
             )
         } != 0
         {

@@ -430,7 +430,7 @@ BRIDGE_STATE_DB=@STATE_DB@
 # HTTPS base URL used to print the orsik://pair deep link / QR.
 BRIDGE_PUBLIC_BASE_URL=
 # 1 = paired phones may open a shell (tmux) as this user, WITHOUT Hermes
-# approvals. Needs tmux. See docs/bridge-installation.md.
+# approvals in host mode. See docs/bridge-installation.md for sandbox mode.
 BRIDGE_TERMINAL=0
 # 1 = paired phones may browse and read (never write) files below
 # BRIDGE_FILES_ROOT (an absolute folder outside the bridge and Hermes data)
