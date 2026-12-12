@@ -9,7 +9,7 @@ use clap::{Parser, Subcommand};
 use crate::config::{self, Refusal};
 use crate::core;
 use crate::pairing;
-use crate::store::Store;
+use crate::store::{Store, prepare_restore};
 
 #[derive(Parser)]
 #[command(name = "orsik-mobile-bridge admin")]
@@ -36,6 +36,8 @@ enum Command {
     RevokeTerminal { device_id: String },
     /// write an atomic snapshot of the store
     Backup { dest: String },
+    /// prepare a fresh store from a backup, with all device credentials and codes reset
+    PrepareRestore { source: String, dest: String },
 }
 
 /// The same start-up checks as the serving bridge (minus bind/port/terminal),
@@ -60,6 +62,20 @@ pub fn main(args: Vec<String>) -> i32 {
             return error.exit_code();
         }
     };
+    if let Command::PrepareRestore { source, dest } = &admin.command {
+        return match prepare_restore(Path::new(source), Path::new(dest)) {
+            Ok(()) => {
+                println!(
+                    "restore file written: {dest}. Pair all devices again after installing it."
+                );
+                0
+            }
+            Err(error) => {
+                eprintln!("error: {error}");
+                1
+            }
+        };
+    }
     let env = match config::load_env() {
         Ok(env) => env,
         Err(Refusal(message)) => {
@@ -157,6 +173,7 @@ pub fn main(args: Vec<String>) -> i32 {
                 1
             }
         },
+        Command::PrepareRestore { .. } => unreachable!("handled before opening the live store"),
         Command::Backup { dest } => match store.backup_to(Path::new(&dest)) {
             Ok(()) => {
                 println!("backup written: {dest}");
