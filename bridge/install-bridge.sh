@@ -109,8 +109,12 @@ HERMES_ENV="$HERMES_HOME/.env"
 # Same parse as the bridge: `export`, quotes and the last occurrence count.
 [ -n "$(env_value "$HERMES_ENV" API_SERVER_KEY)" ] \
   || die "API_SERVER_KEY is not set in $HERMES_ENV (enable the Hermes api_server first)"
-PORT="$(sed -n 's/^API_SERVER_PORT=\([0-9][0-9]*\).*/\1/p' "$HERMES_ENV" | tail -n 1)"
+PORT="$(env_value "$HERMES_ENV" API_SERVER_PORT)"
 PORT="${PORT:-8642}"
+if ! [[ "$PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$PORT < 1 || 10#$PORT > 65535 )); then
+  die "API_SERVER_PORT in $HERMES_ENV must be a port number from 1 to 65535"
+fi
+PORT="$((10#$PORT))"
 UPSTREAM="http://127.0.0.1:$PORT"
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$UPSTREAM/health" || true)"
 [ "$code" = 200 ] || die "the Hermes api_server does not answer on $UPSTREAM/health (got '$code')"

@@ -359,7 +359,7 @@ and immediately revoke paired phones.
 
 ## Building from source
 
-You need JDK 17 and the Android SDK (platform 37, build tools 36.1.0);
+You need JDK 17 and the Android SDK (platform 37.1, build tools 36.1.0);
 `scripts/verify-environment.sh` checks your setup. The Gradle wrapper pins
 everything else.
 

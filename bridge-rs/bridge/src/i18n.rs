@@ -443,11 +443,6 @@ const COPY: &[(&str, &str, &str)] = &[
         "Update-Prüfung fehlgeschlagen. Netzwerk und Git prüfen; nichts installiert.",
         "Update check failed. Check the network and Git; nothing was installed.",
     ),
-    (
-        "update_record_failed",
-        "Update erfolgreich. Der Versionsnachweis konnte nicht gespeichert werden; Dateirechte prüfen.",
-        "Update succeeded. The version record could not be saved; check file permissions.",
-    ),
 ];
 
 /// The text for `key`; an unknown key is returned as it is.
