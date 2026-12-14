@@ -11,6 +11,7 @@ final class BridgeRecoveryTests: XCTestCase {
         let starts: Int
         let reattaches: Int
         let statusReads: Int
+        let resolutions: Int
     }
 
     @MainActor
@@ -38,7 +39,7 @@ final class BridgeRecoveryTests: XCTestCase {
         await model.pair()
         let paired = try XCTUnwrap(model.profile, model.notice ?? "Pairing failed")
         XCTAssertEqual(try ProfileStore.load()?.deviceID, paired.deviceID)
-        XCTAssertEqual(model.sessions.map(\.id), ["ios-smoke"])
+        XCTAssertEqual(model.sessions.map(\.id), ["ios-smoke", "ios-other"])
 
         await model.createSession()
         XCTAssertEqual(model.selected?.id, "ios-smoke", model.notice ?? "")
@@ -58,6 +59,37 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertNil(restored.profile?.run, restored.notice ?? "")
         XCTAssertNil(try ProfileStore.load()?.run)
         XCTAssertEqual(restored.history.compactMap(\.content), ["Simulator hello", "Hallo, 🌍"])
+        XCTAssertEqual(restored.answer, "Hallo, 🌍", "The fixture failed the terminal history refresh.")
+        let other = try XCTUnwrap(restored.sessions.first { $0.id == "ios-other" })
+        await restored.select(other)
+        XCTAssertEqual(restored.selected?.id, other.id)
+        XCTAssertTrue(restored.history.isEmpty)
+        XCTAssertTrue(restored.answer.isEmpty)
+        XCTAssertNil(restored.pendingMessage)
+        XCTAssertTrue(restored.draft.isEmpty)
+
+        // Simulate reopening after the start was saved but the run ID never arrived.
+        var unresolved = paired
+        unresolved.run = RunLease(sessionID: lease.sessionID)
+        try ProfileStore.save(unresolved)
+        let withoutID = RelayModel()
+        await withoutID.load()
+        XCTAssertTrue(withoutID.canReleaseRunLocally)
+        withoutID.releaseRunLocally()
+        XCTAssertNil(withoutID.profile?.run)
+        XCTAssertNil(try ProfileStore.load()?.run)
+
+        // Resolve a known run only after Hermes reports it lost and supplies its acknowledgement key.
+        unresolved.run?.runID = "run_" + String(repeating: "b", count: 32)
+        try ProfileStore.save(unresolved)
+        let lost = RelayModel()
+        await lost.load()
+        let resolution = try XCTUnwrap(lost.lostRun, lost.notice ?? "")
+        XCTAssertFalse(lost.canReleaseRunLocally)
+        await lost.resolveLostRun(resolution)
+        await lost.resolveLostRun(resolution)
+        XCTAssertNil(lost.profile?.run, lost.notice ?? "")
+        XCTAssertNil(try ProfileStore.load()?.run)
 
         let countURL = paired.address.appendingPathComponent("__fixture").appendingPathComponent("counts")
         let (data, _) = try await URLSession.shared.data(from: countURL)
@@ -65,9 +97,10 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertEqual(counts.starts, 1)
         XCTAssertEqual(counts.reattaches, 1)
         XCTAssertGreaterThanOrEqual(counts.statusReads, 1)
+        XCTAssertEqual(counts.resolutions, 1)
 
-        await restored.disconnect()
-        XCTAssertNil(restored.profile, restored.notice ?? "")
+        await lost.disconnect()
+        XCTAssertNil(lost.profile, lost.notice ?? "")
         XCTAssertNil(try ProfileStore.load())
         do {
             try await BridgeClient(baseURL: paired.address, key: paired.key).validateCapabilities()

@@ -27,8 +27,9 @@ bash ios/test-support/test-on-simulator.sh
 
 The test exercises TLS hostname validation, device pairing and revocation,
 Keychain persistence, an interrupted stream, and replay after reopening the
-client. It verifies one start POST and one stream reattach. The HTTPS endpoint
-and its test CA exist only for the life of the test.
+client. It also checks local lock release, the resolution of a lost run and
+switching sessions after a history refresh fails. The HTTPS endpoint and
+its test CA exist only for the life of the test.
 
 The GitHub Actions iOS workflow publishes `OrsikRelay-iOS-builds`. Extract
 `OrsikRelay-simulator.zip` from the artifact and install the app on an already
@@ -55,7 +56,10 @@ existing run through GET; reconnecting replays from sequence zero so the app
 can rebuild the answer without persisting chat contents. If the bridge no
 longer retains that replay, status and history are the fallback. If the start
 may have reached the bridge but the app has no run ID, the app blocks a second
-send. The server contract has no session-to-active-run discovery for this case.
+send until the user deliberately releases the local lock. Check the original
+run in Hermes before sending again, since local release leaves the server
+alone. If Hermes reports a known run as lost and advertises resolution, the
+app offers a separate confirmation to close that specific run on the server.
 
 This prototype covers manual pairing and pairing links, a session list and recent history,
 text streaming, Stop, Steer and one-time approvals. In-app QR scanning, additional

@@ -42,7 +42,7 @@ extension BridgeClient {
         return BridgeProfile(address: address, deviceID: id, key: key)
     }
 
-    static func validateCapabilities(_ data: Data) throws {
+    static func validateCapabilities(_ data: Data) throws -> Bool {
         let root = try object(data)
         guard root["object"] as? String == "hermes.api_server.capabilities",
               root["platform"] as? String == "hermes-agent",
@@ -77,6 +77,9 @@ extension BridgeClient {
                   endpoint["method"] == method, endpoint["path"] == path
             else { throw BridgeError.incompatible }
         }
+        let resolution = endpoints["run_unknown_resolution"] as? [String: String]
+        return isTrue(features["run_unknown_resolution"]) && resolution?["method"] == "POST"
+            && resolution?["path"] == "/v1/runs/{run_id}/resolve-unknown"
     }
 }
 
