@@ -4,6 +4,9 @@ import XCTest
 final class BridgeRecoveryTests: XCTestCase {
     private struct Fixture: Decodable {
         let address: String
+    }
+
+    private struct PairingCode: Decodable {
         let code: String
     }
 
@@ -35,7 +38,13 @@ final class BridgeRecoveryTests: XCTestCase {
 
         let model = RelayModel()
         model.address = fixture.address
-        model.code = fixture.code
+        let codeURL = try XCTUnwrap(URL(string: fixture.address))
+            .appendingPathComponent("__fixture").appendingPathComponent("pairing-code")
+        var codeRequest = URLRequest(url: codeURL)
+        codeRequest.httpMethod = "POST"
+        let (codeData, codeResponse) = try await URLSession.shared.data(for: codeRequest)
+        XCTAssertEqual((codeResponse as? HTTPURLResponse)?.statusCode, 200)
+        model.code = try JSONDecoder().decode(PairingCode.self, from: codeData).code
         await model.pair()
         let paired = try XCTUnwrap(model.profile, model.notice ?? "Pairing failed")
         XCTAssertEqual(try ProfileStore.load()?.deviceID, paired.deviceID)

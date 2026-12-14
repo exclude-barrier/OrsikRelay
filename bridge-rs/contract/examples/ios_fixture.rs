@@ -109,17 +109,13 @@ async fn main() {
         &format!("/v1/runs/{LOST_RUN}/resolve-unknown"),
         Reply::json(200, json!({"run_id":LOST_RUN,"status":"interrupted"})),
     );
-    let code = setup.bridge.pairing_code().await;
-    std::fs::write(
-        ready,
-        json!({"bridgePort":setup.bridge.port,"code":code}).to_string(),
-    )
-    .unwrap();
+    std::fs::write(ready, json!({"bridgePort":setup.bridge.port}).to_string()).unwrap();
     // Closing stdin lets Setup tear down the bridge and its temporary state.
-    tokio::task::spawn_blocking(|| {
-        let mut line = String::new();
-        std::io::stdin().read_line(&mut line).unwrap();
-    })
-    .await
-    .unwrap();
+    let mut lines =
+        tokio::io::AsyncBufReadExt::lines(tokio::io::BufReader::new(tokio::io::stdin()));
+    while let Some(command) = lines.next_line().await.unwrap() {
+        assert_eq!(command, "pairing-code");
+        let code = setup.bridge.pairing_code().await;
+        println!("{code}");
+    }
 }

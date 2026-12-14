@@ -13,9 +13,11 @@ from urllib.parse import urlsplit
 
 
 class FixtureProxy(ThreadingHTTPServer):
-    def __init__(self, bridge_port, cert, key):
+    def __init__(self, bridge_port, cert, key, fixture):
         super().__init__(("127.0.0.1", 0), FixtureHandler)
         self.bridge_port = bridge_port
+        self.fixture = fixture
+        self.pairing_lock = threading.Lock()
         self.count_lock = threading.Lock()
         self.counts = {"starts": 0, "reattaches": 0, "statusReads": 0, "resolutions": 0}
         self.fail_history_once = False
@@ -55,6 +57,17 @@ class FixtureHandler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def proxy(self):
+        if self.path == "/mobile/__fixture/pairing-code" and self.command == "POST":
+            with self.server.pairing_lock:
+                fixture = self.server.fixture
+                fixture.stdin.write(b"pairing-code\n")
+                fixture.stdin.flush()
+                code = fixture.stdout.readline().decode().strip()
+            if not code:
+                self.send_error(502)
+                return
+            self.send_body(200, "application/json", json.dumps({"code": code}).encode())
+            return
         if self.path == "/mobile/__fixture/counts" and self.command == "GET":
             with self.server.count_lock:
                 payload = json.dumps(self.server.counts).encode()
@@ -144,11 +157,11 @@ def main():
     parser.add_argument("test_config", type=Path)
     args = parser.parse_args()
     metadata_path = args.work / "bridge.json"
-    with subprocess.Popen([args.fixture, str(metadata_path)], stdin=subprocess.PIPE) as fixture:
+    with subprocess.Popen([args.fixture, str(metadata_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as fixture:
         try:
             metadata = bridge_metadata(fixture, metadata_path)
-            with FixtureProxy(metadata["bridgePort"], args.cert, args.key) as proxy:
-                config = {"address": f"https://localhost:{proxy.server_port}/mobile", "code": metadata["code"]}
+            with FixtureProxy(metadata["bridgePort"], args.cert, args.key, fixture) as proxy:
+                config = {"address": f"https://localhost:{proxy.server_port}/mobile"}
                 temporary = args.test_config.with_suffix(".tmp")
                 temporary.write_text(json.dumps(config))
                 temporary.replace(args.test_config)
