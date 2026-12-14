@@ -20,6 +20,9 @@ struct OrsikRelayApp: App {
 private struct RelayView: View {
     @Bindable var relay: RelayModel
     @State private var showDisconnect = false
+    @State private var showLocalRelease = false
+    @State private var showRunResolution = false
+    @State private var resolutionTarget: LostRun?
 
     var body: some View {
         NavigationStack {
@@ -113,6 +116,29 @@ private struct RelayView: View {
                 }
             } else {
                 Text(relay.streaming ? "Waiting for run ID" : "Run start outcome unknown")
+            }
+            if let lost = relay.lostRun, !relay.busy, !relay.streaming, !relay.acting {
+                Button("Close lost run", role: .destructive) {
+                    resolutionTarget = lost
+                    showRunResolution = true
+                }
+                .confirmationDialog("Close the run on Hermes?", isPresented: $showRunResolution,
+                                    titleVisibility: .visible, presenting: resolutionTarget) { target in
+                    Button("Close as interrupted", role: .destructive) {
+                        Task { await relay.resolveLostRun(target) }
+                    }
+                } message: { _ in
+                    Text("Hermes reported that it lost track of this run. Check the conversation history before closing it.")
+                }
+            }
+            if relay.canReleaseRunLocally {
+                Button("Release in this app", role: .destructive) { showLocalRelease = true }
+                    .confirmationDialog("Release the local lock?", isPresented: $showLocalRelease,
+                                        titleVisibility: .visible) {
+                        Button("Release locally", role: .destructive) { relay.releaseRunLocally() }
+                    } message: {
+                        Text("The original run may still be active. Check Hermes before sending the same message again.")
+                    }
             }
         }
     }

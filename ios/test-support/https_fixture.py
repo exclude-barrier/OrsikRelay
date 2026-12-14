@@ -17,7 +17,8 @@ class FixtureProxy(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), FixtureHandler)
         self.bridge_port = bridge_port
         self.count_lock = threading.Lock()
-        self.counts = {"starts": 0, "reattaches": 0, "statusReads": 0}
+        self.counts = {"starts": 0, "reattaches": 0, "statusReads": 0, "resolutions": 0}
+        self.fail_history_once = False
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(cert, key)
@@ -66,12 +67,24 @@ class FixtureHandler(BaseHTTPRequestHandler):
         target = self.path.removeprefix("/mobile")
         path = urlsplit(target).path
         is_start = self.command == "POST" and path.endswith("/chat/stream")
+        is_resolution = self.command == "POST" and path.endswith("/resolve-unknown")
         with self.server.count_lock:
+            fail_history = (self.command == "GET" and path == "/api/sessions/ios-smoke/messages"
+                            and self.server.fail_history_once)
+            if fail_history:
+                self.server.fail_history_once = False
             if is_start:
                 self.server.counts["starts"] += 1
+            if is_resolution:
+                self.server.counts["resolutions"] += 1
             if self.command == "GET" and "/runs/" in path:
                 key = "reattaches" if path.endswith("/stream") else "statusReads"
                 self.server.counts[key] += 1
+                if key == "reattaches":
+                    self.server.fail_history_once = True
+        if fail_history:
+            self.send_body(503, "application/json", b'{"error":{"code":"fixture_history_unavailable"}}')
+            return
         upstream = http.client.HTTPConnection("127.0.0.1", self.server.bridge_port, timeout=15)
         try:
             headers = {key: self.headers[key] for key in
@@ -80,6 +93,11 @@ class FixtureHandler(BaseHTTPRequestHandler):
             body = self.request_body() if self.command == "POST" else None
             if is_start and json.loads(body or b"null") != {"message": "Simulator hello"}:
                 self.send_body(400, "application/json", b'{"error":{"code":"unexpected_fixture_prompt"}}')
+                return
+            if is_resolution and json.loads(body or b"null") != {
+                "admission_id": "test-admission", "execution_generation": 2
+            }:
+                self.send_body(400, "application/json", b'{"error":{"code":"unexpected_fixture_resolution"}}')
                 return
             upstream.request(self.command, target, body, headers)
             with upstream.getresponse() as response:

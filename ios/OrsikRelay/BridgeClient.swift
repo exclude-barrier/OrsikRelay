@@ -51,6 +51,12 @@ struct RunLease: Codable {
     var runID: String?
 }
 
+struct LostRun: Equatable {
+    let id: String
+    let admissionID: String
+    let generation: Int64
+}
+
 enum RunStatus: String, Decodable {
     case queued, running, waiting_for_approval, stopping, unknown
     case completed, failed, cancelled, interrupted
@@ -83,7 +89,7 @@ struct BridgeClient {
     }
 
     private func request(
-        _ path: [String], method: String = "GET", body: [String: String]? = nil,
+        _ path: [String], method: String = "GET", body: [String: Any]? = nil,
         query: [URLQueryItem] = [], accept: String = "application/json"
     ) throws -> URLRequest {
         // Encode IDs as individual path components, including embedded slashes.
@@ -115,7 +121,7 @@ struct BridgeClient {
     }
 
     private func json(
-        _ path: [String], method: String = "GET", body: [String: String]? = nil,
+        _ path: [String], method: String = "GET", body: [String: Any]? = nil,
         query: [URLQueryItem] = [], status: Int = 200
     ) async throws -> Data {
         let session = makeSession(timeout: 20)
@@ -154,9 +160,10 @@ struct BridgeClient {
         }
     }
 
-    func validateCapabilities() async throws {
+    @discardableResult
+    func validateCapabilities() async throws -> Bool {
         let data = try await json(["v1", "capabilities"])
-        try Self.validateCapabilities(data)
+        return try Self.validateCapabilities(data)
     }
 
     func sessions(offset: Int = 0) async throws -> [BridgeSession] {
@@ -189,11 +196,25 @@ struct BridgeClient {
         return result.data.reversed().filter { ($0.role == "assistant" || $0.role == "user") && $0.content != nil }
     }
 
-    func status(_ runID: String) async throws -> RunStatus {
-        struct Run: Decodable { let object: String; let run_id: String; let status: RunStatus }
-        let run = try decode(Run.self, from: await json(["v1", "runs", runID]))
-        guard run.object == "hermes.run", run.run_id == runID else { throw BridgeError.incompatible }
-        return run.status
+    func status(_ runID: String) async throws -> (state: RunStatus, lost: LostRun?) {
+        let run = try object(await json(["v1", "runs", runID]))
+        guard run["object"] as? String == "hermes.run", run["run_id"] as? String == runID,
+              let name = run["status"] as? String, let state = RunStatus(rawValue: name)
+        else { throw BridgeError.incompatible }
+        guard state == .unknown, let admissionID = run["admission_id"] as? String,
+              Self.validID(admissionID),
+              let generation = integer(run["execution_generation"]),
+              generation >= 0, generation <= Int32.max
+        else { return (state, nil) }
+        return (state, LostRun(id: runID, admissionID: admissionID, generation: generation))
+    }
+
+    func resolveUnknown(_ run: LostRun) async throws {
+        let result = try object(await json(
+            ["v1", "runs", run.id, "resolve-unknown"], method: "POST",
+            body: ["admission_id": run.admissionID, "execution_generation": run.generation]
+        ))
+        guard result["run_id"] as? String == run.id else { throw BridgeError.incompatible }
     }
 
     func stream(
