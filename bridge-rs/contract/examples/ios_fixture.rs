@@ -117,5 +117,6 @@ async fn main() {
         assert_eq!(command, "pairing-code");
         let code = setup.bridge.pairing_code().await;
         println!("{code}");
+        std::io::Write::flush(&mut std::io::stdout()).unwrap();
     }
 }
