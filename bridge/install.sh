@@ -486,8 +486,8 @@ After=network-online.target
 
 [Service]
 Type=simple
-Environment=BRIDGE_ENV_FILE=$ENV
-ExecStart=$BIN
+Environment=$(systemd_quote "BRIDGE_ENV_FILE=$ENV")
+ExecStart=$(systemd_quote "$BIN")
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=true

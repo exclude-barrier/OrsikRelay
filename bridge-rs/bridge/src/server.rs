@@ -266,8 +266,8 @@ pub fn query_keys(query: Option<&str>) -> Vec<String> {
 }
 
 /// Forward one request upstream and relay the answer. Redirects are never
-/// followed; SSE is streamed; anything else is buffered, transformed (only on
-/// 200) and redacted before the status goes out.
+/// followed. Chat streams have their own route; other replies are buffered,
+/// transformed (only on 200) and redacted before the status goes out.
 pub async fn forward(state: &State, request: Forward<'_>) -> Response {
     let Forward {
         method,
@@ -318,26 +318,15 @@ pub async fn forward(state: &State, request: Forward<'_>) -> Response {
     if (300..400).contains(&status) {
         return closed_with(502, "upstream_redirect");
     }
-    let content_type = upstream
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("application/json")
-        .to_string();
-    let media = media_type(Some(&content_type));
-    if content_type.contains("text/event-stream") {
-        if let Some(callback) = on_status.take() {
-            callback(status);
-        }
-        let stream = upstream
-            .bytes_stream()
-            .take_while(|chunk| std::future::ready(chunk.is_ok()));
-        return Response::builder()
-            .status(status)
-            .header(header::CONTENT_TYPE, media)
-            .header(header::CACHE_CONTROL, "no-cache")
-            .body(Body::from_stream(stream))
-            .unwrap();
+    let media = media_type(Some(
+        upstream
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("application/json"),
+    ));
+    if media == "text/event-stream" {
+        return closed_with(502, "unexpected_upstream_stream");
     }
     let limit = if max_buffered_bytes == 0 {
         MAX_BUFFERED_BODY_BYTES
