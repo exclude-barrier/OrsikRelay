@@ -123,25 +123,6 @@ fn installed_commit(home: &Path) -> Option<String> {
     is_commit(&value).then_some(value)
 }
 
-fn record_commit(home: &Path, commit: &str) -> std::io::Result<()> {
-    let temporary = home.join(format!(
-        ".installed-commit.{}",
-        uuid::Uuid::new_v4().simple()
-    ));
-    let result = (|| {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&temporary)?;
-        file.write_all(format!("{commit}\n").as_bytes())?;
-        file.sync_all()?;
-        std::fs::rename(&temporary, home.join("installed-commit"))
-    })();
-    let _ = std::fs::remove_file(&temporary);
-    result
-}
-
 struct TempDir(PathBuf);
 
 impl TempDir {
@@ -247,9 +228,6 @@ fn run(args: &Args, language: Language) -> Result<i32, SetupError> {
     if !status.success() {
         println!("{}", t("update_failed"));
         return Ok(status.code().unwrap_or(1));
-    }
-    if record_commit(&home, &commit).is_err() {
-        println!("{}", t("update_record_failed"));
     }
     Ok(0)
 }

@@ -53,7 +53,7 @@ Compose UI  →  ViewModel  →  Domain-Seams (Use Cases)  →  Data-Repositorie
 | `docs/security-threat-model.md`, `docs/testing.md`, `docs/release-checklist.md` | not present | open |
 | Network Security Config (file) | `android:usesCleartextTraffic="false"` + HTTPS-only in the client | deliberate/minimal: cleartext is blocked anyway |
 | Certificate pinning | System TLS trust and hostname checks | Evaluated in the [TLS trust decision](network-deployment.md#tls-trust-decision) |
-| Release signing / AAB / CI | signing configuration via environment variables present (`docs/release.md`); CI present (`.github/workflows/android.yml`: unit tests, lint, `assembleDebug`, instrumented API 36) | signing/AAB present; productive key and pipeline open |
+| Release signing / AAB / CI | signing configuration via environment variables present (`docs/release.md`); CI present (`.github/workflows/android.yml`: unit tests, lint, `assembleDebug`, instrumented API 36) | Android CI uses a throwaway key. The owner signs distributed APKs. The Bridge workflow builds, attests and uploads its archive. |
 | `HermesApplication.kt` | not present (application class unnecessary) | deliberate |
 
 ## 4. Known, deliberately accepted limits

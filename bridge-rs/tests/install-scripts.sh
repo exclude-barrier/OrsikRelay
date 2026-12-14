@@ -110,7 +110,8 @@ bash "$INSTALL" --check >/dev/null
 echo "== the systemd unit"
 UNIT="$XDG_CONFIG_HOME/systemd/user/orsik-mobile-bridge.service"
 PATH="$SANDBOX/stubs:$PATH" ORSIK_BINARY="$BINARY" bash "$INSTALL" --update --systemd >/dev/null
-grep -qx "ExecStart=$BRIDGE_HOME/bin/orsik-mobile-bridge" "$UNIT" || fail "ExecStart"
+grep -qxF "ExecStart=\"$BRIDGE_HOME/bin/orsik-mobile-bridge\"" "$UNIT" || fail "ExecStart"
+grep -qxF "Environment=\"BRIDGE_ENV_FILE=$BRIDGE_HOME/bridge.env\"" "$UNIT" || fail "Environment"
 grep -qx "UMask=0077" "$UNIT" || fail "UMask"
 grep -qx "NoNewPrivileges=true" "$UNIT" || fail "NoNewPrivileges"
 [ "$(grep -c '^ReadWritePaths=' "$UNIT")" = 1 ] && grep -qx "ReadWritePaths=\"$BRIDGE_HOME\"" "$UNIT" || fail "internal store adds a path"
@@ -121,6 +122,13 @@ PATH="$SANDBOX/stubs:$PATH" ORSIK_BINARY="$BINARY" bash "$INSTALL" --update --sy
 ESCAPED="${EXTERNAL//\\/\\\\}"; ESCAPED="${ESCAPED//\"/\\\"}"; ESCAPED="${ESCAPED//%/%%}"
 grep -qxF "ReadWritePaths=\"$BRIDGE_HOME\" \"$ESCAPED\"" "$UNIT" || { grep ReadWritePaths "$UNIT"; fail "external store dir not writable/escaped"; }
 reset_env
+SPACED_HOME="$SANDBOX/service home"
+SPACED_CONFIG="$SANDBOX/service config"
+BRIDGE_HOME="$SPACED_HOME" XDG_CONFIG_HOME="$SPACED_CONFIG" ORSIK_BINARY="$BINARY" bash "$INSTALL" --systemd >/dev/null
+SPACED_UNIT="$SPACED_CONFIG/systemd/user/orsik-mobile-bridge.service"
+grep -qxF "ExecStart=\"$SPACED_HOME/bin/orsik-mobile-bridge\"" "$SPACED_UNIT" || fail "spaced ExecStart"
+grep -qxF "Environment=\"BRIDGE_ENV_FILE=$SPACED_HOME/bridge.env\"" "$SPACED_UNIT" || fail "spaced Environment"
+rm -rf "$SPACED_HOME" "$SPACED_CONFIG"
 
 echo "== install-bridge.sh helpers"
 INSTALL_BRIDGE="$REPO/bridge/install-bridge.sh"
@@ -154,7 +162,7 @@ for arg in "\$@"; do [ "\$arg" = fetch ] && exit 0; done
 exec "$REAL_GIT" "\$@"
 GIT
 chmod +x "$SANDBOX/stubs/git"
-printf 'API_SERVER_PORT=%s\n' "$PORT" >>"$HOME/.hermes/.env"
+printf 'API_SERVER_PORT=8642\nexport API_SERVER_PORT="%s"\n' "$PORT" >>"$HOME/.hermes/.env"
 printf 'approvals:\n  mode: manual\n' >"$HOME/.hermes/config.yaml"
 out="$(PATH="$SANDBOX/stubs:$PATH" ORSIK_DIR="$ORSIK" ORSIK_REF=v0.0.0-test ORSIK_BINARY="$BINARY" \
   bash "$INSTALL_BRIDGE" 2>&1)" || { echo "$out"; fail "install-bridge.sh failed"; }

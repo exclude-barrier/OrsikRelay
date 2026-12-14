@@ -160,6 +160,23 @@ async fn only_the_session_read_query_keys_are_forwarded() {
 }
 
 #[tokio::test]
+async fn nonstreaming_routes_reject_an_unexpected_event_stream() {
+    let (s, token) = paired().await;
+    s.hermes
+        .reply("GET", "/api/sessions", Reply::sse(&["data: fixture\n\n"]));
+    let response = s
+        .bridge
+        .get("/api/sessions", Some(&token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        error_code(response).await,
+        (502, "unexpected_upstream_stream".into())
+    );
+}
+
+#[tokio::test]
 async fn an_upstream_redirect_is_never_followed() {
     let (s, token) = paired().await;
     s.hermes.reply(
