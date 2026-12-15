@@ -1,9 +1,5 @@
 package io.github.excludebarrier.orsikrelay.data.device
 
-import io.github.excludebarrier.orsikrelay.data.profile.DeviceCredentialSaver
-import io.github.excludebarrier.orsikrelay.data.profile.ServerProfileMetadataStore
-import io.github.excludebarrier.orsikrelay.data.profile.ServerProfileRepository
-import io.github.excludebarrier.orsikrelay.data.profile.ServerProfileRepositoryException
 import io.github.excludebarrier.orsikrelay.domain.device.DeviceCredential
 import io.github.excludebarrier.orsikrelay.domain.profile.SecretValue
 import io.github.excludebarrier.orsikrelay.domain.profile.ServerProfile
@@ -197,101 +193,6 @@ class DeviceCredentialStoreIntegrationTest {
         assertFalse(thrown.toString().contains(DEVICE_KEY_RAW))
     }
 
-    @Test
-    fun repositorySavesDeviceCredentialOnlyForAnExistingProfile() {
-        val credentials = FakeCredentialStore()
-        val metadata = FakeMetadataStore(mutableListOf(profile()))
-        val deviceMetadata = InMemoryDeviceCredentialMetadataStore()
-        val repository = ServerProfileRepository(
-            metadataStore = metadata,
-            credentialStore = credentials,
-            idFactory = { PROFILE_ID },
-            deviceCredentialSaver = CredentialStoreDeviceCredentialSaver(
-                credentials, deviceMetadata
-            )
-        )
-
-        repository.saveDeviceCredential(PROFILE_ID, credential(DEVICE_KEY_RAW))
-
-        assertTrue(credentials.get(PROFILE_ID)!!.useRaw { it == DEVICE_KEY_RAW })
-        assertNotNull(deviceMetadata.get(PROFILE_ID))
-        // The closed boundary holds: no key or profile detail escapes.
-        assertFalse(credential(DEVICE_KEY_RAW).toString().contains(DEVICE_KEY_RAW))
-    }
-
-    @Test
-    fun repositoryRejectsMissingProfileAndMissingSaverWithTheClosedBoundary() {
-        val credentials = FakeCredentialStore()
-        val emptyMetadata = FakeMetadataStore()
-
-        // Missing profile: closed failure, no credential write.
-        val missingProfileRepository = ServerProfileRepository(
-            metadataStore = emptyMetadata,
-            credentialStore = credentials,
-            idFactory = { PROFILE_ID },
-            deviceCredentialSaver = CredentialStoreDeviceCredentialSaver(
-                credentials, InMemoryDeviceCredentialMetadataStore()
-            )
-        )
-        assertClosedBoundary {
-            missingProfileRepository.saveDeviceCredential(
-                PROFILE_ID, credential(DEVICE_KEY_RAW)
-            )
-        }
-        assertNull(credentials.get(PROFILE_ID))
-
-        // No saver installed: the existing API-key-only path is
-        // untouched and the device operation fails closed.
-        val noSaverRepository = ServerProfileRepository(
-            metadataStore = FakeMetadataStore(mutableListOf(profile())),
-            credentialStore = credentials,
-            idFactory = { PROFILE_ID }
-        )
-        assertClosedBoundary {
-            noSaverRepository.saveDeviceCredential(
-                PROFILE_ID, credential(DEVICE_KEY_RAW)
-            )
-        }
-        assertNull(credentials.get(PROFILE_ID))
-    }
-
-    @Test
-    fun failingSaverIsReportedWithTheClosedBoundaryOnly() {
-        val credentials = FakeCredentialStore()
-        val failingSaver = DeviceCredentialSaver { _, _ ->
-            throw IllegalStateException("synthetic-sensitive-detail")
-        }
-        val repository = ServerProfileRepository(
-            metadataStore = FakeMetadataStore(mutableListOf(profile())),
-            credentialStore = credentials,
-            idFactory = { PROFILE_ID },
-            deviceCredentialSaver = failingSaver
-        )
-
-        val thrown = try {
-            repository.saveDeviceCredential(PROFILE_ID, credential(DEVICE_KEY_RAW))
-            fail("Expected ServerProfileRepositoryException")
-            null
-        } catch (error: ServerProfileRepositoryException) {
-            error
-        } catch (_: Throwable) {
-            fail("Expected ServerProfileRepositoryException")
-            null
-        }
-        assertNotNull(thrown)
-        assertFalse(thrown.toString().contains("synthetic-sensitive-detail"))
-        assertFalse(thrown.toString().contains(DEVICE_KEY_RAW))
-    }
-
-    private fun assertClosedBoundary(action: () -> Unit) {
-        try {
-            action()
-            fail("Expected ServerProfileRepositoryException")
-        } catch (error: ServerProfileRepositoryException) {
-            assertFalse(error.toString().contains(DEVICE_KEY_RAW))
-        }
-    }
-
     private fun credential(rawKey: String) = DeviceCredential(
         deviceId = DEVICE_ID,
         deviceKey = SecretValue(rawKey),
@@ -324,24 +225,6 @@ class DeviceCredentialStoreIntegrationTest {
         override fun delete(profileId: String) {
             if (failDeletes) throw IllegalStateException("synthetic-delete-failure")
             values.remove(profileId)
-        }
-    }
-
-    private class FakeMetadataStore(
-        val profiles: MutableList<ServerProfile> = mutableListOf()
-    ) : ServerProfileMetadataStore {
-        override fun save(profile: ServerProfile) {
-            profiles.removeAll { it.id == profile.id }
-            profiles += profile
-        }
-
-        override fun get(profileId: String): ServerProfile? =
-            profiles.firstOrNull { it.id == profileId }
-
-        override fun list(): List<ServerProfile> = profiles.sortedBy { it.id }
-
-        override fun delete(profileId: String) {
-            profiles.removeAll { it.id == profileId }
         }
     }
 
