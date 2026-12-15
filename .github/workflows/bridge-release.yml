@@ -1,64 +1,47 @@
-# Builds the Rust bridge binary of a published release and attaches it with
-# a checksum and a GitHub build-provenance attestation. bridge/install.sh
-# downloads exactly these assets for the tag it installs.
-name: Bridge release binary
-
+name: Stage Bridge alpha.23 draft
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to build and attach (e.g. v0.1.0-alpha.20)
+        description: Release draft tag
         required: true
-
 permissions:
-  contents: read
-
+  actions: read
+  contents: write
 jobs:
-  binary:
-    name: Build and attach the bridge binary
+  stage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
+    timeout-minutes: 10
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      ASSET: orsik-mobile-bridge-x86_64-linux.tar.gz
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      RELEASE_COMMIT: 37f3f748dda71898191b4cff8f1f52e469d5b414
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: refs/tags/${{ env.TAG }}
-      - name: Rust toolchain from rust-toolchain.toml
-        working-directory: bridge-rs
-        run: rustup show active-toolchain || rustup toolchain install
-      - name: Build
-        working-directory: bridge-rs
-        run: cargo build --locked --release -p orsik-mobile-bridge
-      - name: Unit tests
-        working-directory: bridge-rs
-        run: cargo test --locked --release -p orsik-mobile-bridge
-      - name: Installer checks with the release binary
-        run: bash bridge-rs/tests/install-scripts.sh bridge-rs/target/release/orsik-mobile-bridge
-      - name: Package
+      - name: Verify the release draft and Bridge CI artifact
         run: |
-          DIST="$RUNNER_TEMP/dist"
-          mkdir -p "$DIST"
-          cp bridge-rs/target/release/orsik-mobile-bridge "$DIST/"
-          cd "$DIST"
-          EPOCH="$(git -C "$GITHUB_WORKSPACE" log -1 --format=%ct)"
-          tar --sort=name --mtime="@$EPOCH" --owner=0 --group=0 --numeric-owner \
-            -cf - orsik-mobile-bridge | gzip -n > "$ASSET"
-          sha256sum "$ASSET" > "$ASSET.sha256"
-          cat "$ASSET.sha256"
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
-        with:
-          subject-path: ${{ runner.temp }}/dist/${{ env.ASSET }}
-      - name: Attach to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+          set -euo pipefail
+          test "$TAG" = v0.1.0-alpha.23
+          gh api "repos/$GITHUB_REPOSITORY/releases/484004048" |
+            jq -e --arg tag "$TAG" --arg commit "$RELEASE_COMMIT" \
+              '.draft and .prerelease and .tag_name == $tag and .target_commitish == $commit and (.assets | length == 0)'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49668694039" |
+            jq -e --arg commit "$RELEASE_COMMIT" \
+              '.event == "push" and .head_branch == "main" and .head_sha == $commit and .conclusion == "success"'
+      - name: Package the tested binary and attach it to the draft
         run: |
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            "$RUNNER_TEMP/dist/$ASSET" "$RUNNER_TEMP/dist/$ASSET.sha256"
+          set -euo pipefail
+          gh run download 49668694039 --repo "$GITHUB_REPOSITORY" --name bridge-dist --dir "$RUNNER_TEMP/dist"
+          cd "$RUNNER_TEMP/dist"
+          sha256sum --strict -c SHA256SUMS
+          chmod 755 orsik-mobile-bridge
+          timestamp=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_COMMIT" --jq .commit.committer.date)
+          epoch=$(date -d "$timestamp" +%s)
+          archive=orsik-mobile-bridge-x86_64-linux.tar.gz
+          tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner \
+            -cf - orsik-mobile-bridge | gzip -n > "$archive"
+          sha256sum "$archive" > "$archive.sha256"
+          sha256sum --strict -c "$archive.sha256"
+          gh api "repos/$GITHUB_REPOSITORY/releases/484004048" |
+            jq -e --arg tag "$TAG" --arg commit "$RELEASE_COMMIT" \
+              '.draft and .tag_name == $tag and .target_commitish == $commit and (.assets | length == 0)'
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$archive" "$archive.sha256"
