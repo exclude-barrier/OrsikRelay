@@ -1,4 +1,5 @@
 import Foundation
+import OrsikShared
 import Observation
 
 @MainActor @Observable
@@ -170,7 +171,7 @@ final class RelayModel {
             lostRun = nil
             mayReleaseUnresolvedRun = false
             let (status, lost) = try await client.status(id)
-            if status.terminal {
+            if status.isTerminal {
                 try await finish(client, lease: lease, status: status)
             } else if status == .unknown {
                 if let lost, try await client.validateCapabilities() {
@@ -181,7 +182,7 @@ final class RelayModel {
                     notice = "Hermes could not confirm the run. Check its status on the server before releasing it here."
                 }
             } else {
-                notice = status.rawValue.replacingOccurrences(of: "_", with: " ")
+                notice = status.wireValue.replacingOccurrences(of: "_", with: " ")
                 shouldResume = resume
             }
         }
@@ -283,9 +284,9 @@ final class RelayModel {
         }
     }
 
-    private func finish(_ client: BridgeClient, lease: RunLease, status: RunStatus) async throws {
+    private func finish(_ client: BridgeClient, lease: RunLease, status: RunServerStatus) async throws {
         try clearRun()
-        notice = status.rawValue
+        notice = status.wireValue
         do {
             let messages = try await client.history(lease.sessionID)
             if selected?.id == lease.sessionID {
@@ -294,7 +295,7 @@ final class RelayModel {
                 pendingMessage = nil
             }
         } catch {
-            notice = "\(status.rawValue). The history could not be refreshed."
+            notice = "\(status.wireValue). The history could not be refreshed."
         }
     }
 

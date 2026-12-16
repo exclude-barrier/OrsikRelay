@@ -2,6 +2,7 @@ package io.github.excludebarrier.orsikrelay.network
 
 import io.github.excludebarrier.orsikrelay.domain.profile.ProfileBaseUrlValidator
 import io.github.excludebarrier.orsikrelay.domain.profile.SecretValue
+import io.github.excludebarrier.orsikrelay.domain.run.RunServerStatus
 import io.github.excludebarrier.orsikrelay.domain.run.RunStopError
 import io.github.excludebarrier.orsikrelay.domain.run.RunStopResult
 import io.github.excludebarrier.orsikrelay.domain.run.RunStopTransport
@@ -155,13 +156,10 @@ class HermesRunStopClient(
         if (runId != requestedRunId) {
             throw StopFailure(RunStopError.IncompatibleApi)
         }
-        val status = root.opt(STATUS_FIELD) as? String
+        val status = (root.opt(STATUS_FIELD) as? String)?.let(RunServerStatus::fromWire)
             ?: throw StopFailure(RunStopError.IncompatibleApi)
-        return when (status) {
-            STOPPING_STATUS -> RunStopResult.Accepted(runId)
-            in TERMINAL_STATUSES -> RunStopResult.AlreadyTerminal(runId)
-            else -> throw StopFailure(RunStopError.IncompatibleApi)
-        }
+        if (!status.acknowledgesStop) throw StopFailure(RunStopError.IncompatibleApi)
+        return if (status.isTerminal) RunStopResult.AlreadyTerminal(runId) else RunStopResult.Accepted(runId)
     }
 
     private class StopFailure(val reason: RunStopError) : Exception()
@@ -181,13 +179,6 @@ class HermesRunStopClient(
         const val EMPTY_BODY = "{}"
         const val RUN_ID_FIELD = "run_id"
         const val STATUS_FIELD = "status"
-        const val STOPPING_STATUS = "stopping"
-        val TERMINAL_STATUSES = setOf(
-            "completed",
-            "failed",
-            "cancelled",
-            "interrupted"
-        )
         const val OK_CODE = 200
         const val NOT_FOUND_CODE = 404
         const val CONFLICT_CODE = 409

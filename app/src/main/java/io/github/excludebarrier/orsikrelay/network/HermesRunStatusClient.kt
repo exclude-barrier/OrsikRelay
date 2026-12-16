@@ -151,24 +151,9 @@ class HermesRunStatusClient(
         if (runId != requestedRunId) {
             throw StatusFailure(RunStatusError.IncompatibleApi)
         }
-        val status = root.opt(STATUS_FIELD) as? String
+        val status = (root.opt(STATUS_FIELD) as? String)?.let(RunServerStatus::fromWire)
             ?: throw StatusFailure(RunStatusError.IncompatibleApi)
-        if (status == UNKNOWN_STATUS) {
-            return RunStatusResult.Known(RunServerStatus.UNKNOWN, lostRun(root))
-        }
-        return RunStatusResult.Known(
-            when (status) {
-                QUEUED_STATUS -> RunServerStatus.QUEUED
-                RUNNING_STATUS -> RunServerStatus.RUNNING
-                WAITING_FOR_APPROVAL_STATUS -> RunServerStatus.WAITING_FOR_APPROVAL
-                STOPPING_STATUS -> RunServerStatus.STOPPING
-                COMPLETED_STATUS -> RunServerStatus.COMPLETED
-                FAILED_STATUS -> RunServerStatus.FAILED
-                CANCELLED_STATUS -> RunServerStatus.CANCELLED
-                INTERRUPTED_STATUS -> RunServerStatus.INTERRUPTED
-                else -> throw StatusFailure(RunStatusError.IncompatibleApi)
-            }
-        )
+        return RunStatusResult.Known(status, if (status == RunServerStatus.UNKNOWN) lostRun(root) else null)
     }
 
     /** The acknowledgement key of a lost run, or `null` when it is missing or unsafe. */
@@ -191,15 +176,6 @@ class HermesRunStatusClient(
         const val JSON_MEDIA_TYPE = "application/json"
         const val RUN_ID_FIELD = "run_id"
         const val STATUS_FIELD = "status"
-        const val QUEUED_STATUS = "queued"
-        const val RUNNING_STATUS = "running"
-        const val WAITING_FOR_APPROVAL_STATUS = "waiting_for_approval"
-        const val STOPPING_STATUS = "stopping"
-        const val COMPLETED_STATUS = "completed"
-        const val FAILED_STATUS = "failed"
-        const val CANCELLED_STATUS = "cancelled"
-        const val INTERRUPTED_STATUS = "interrupted"
-        const val UNKNOWN_STATUS = "unknown"
         const val ADMISSION_ID_FIELD = "admission_id"
         const val GENERATION_FIELD = "execution_generation"
         const val OK_CODE = 200
