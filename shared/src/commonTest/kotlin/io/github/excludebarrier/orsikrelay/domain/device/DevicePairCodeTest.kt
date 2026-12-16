@@ -1,8 +1,8 @@
 package io.github.excludebarrier.orsikrelay.domain.device
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * Pure, local normalization/validation of the pairing code.
@@ -65,7 +65,7 @@ class DevicePairCodeTest {
         for (forbidden in charArrayOf('I', 'L', 'O', 'U')) {
             val bad = CODE.substring(0, 1) + forbidden + CODE.substring(2)
             assertEquals(24, bad.length)
-            assertNull("expected $forbidden to be rejected", DevicePairCode.normalize(bad))
+            assertNull(DevicePairCode.normalize(bad), "expected $forbidden to be rejected")
         }
     }
 
@@ -85,6 +85,24 @@ class DevicePairCodeTest {
     @Test
     fun canonicalLengthIsTwentyFour() {
         assertEquals(24, DevicePairCode.CANONICAL_LENGTH)
+    }
+
+    @Test
+    fun unicodeWhitespaceMatchesTheBridgeContract() {
+        assertEquals(CODE, DevicePairCode.normalize("abcd\u00A0efgh\u0085jkmn-pqrstvwxyz12"))
+        assertNull(DevicePairCode.normalize("abcd\u001Cefghjkmnpqrstvwxyz12"))
+    }
+
+    @Test
+    fun unicodeLettersCannotExpandIntoValidAsciiCodes() {
+        assertNull(DevicePairCode.normalize("ß".repeat(12)))
+        assertNull(DevicePairCode.normalize("ſ" + CODE.drop(1)))
+    }
+
+    @Test
+    fun inputLengthIncludingSeparatorsIsBounded() {
+        assertEquals(CODE, DevicePairCode.normalize(" ".repeat(40) + CODE))
+        assertNull(DevicePairCode.normalize(" ".repeat(41) + CODE))
     }
 
     private companion object {

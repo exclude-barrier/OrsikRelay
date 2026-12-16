@@ -76,6 +76,7 @@ class SseFrameParser(
      * @throws SseFrameParserException on any framing violation or size
      * limit overflow.
      */
+    @Throws(SseFrameParserException::class)
     fun feed(chunk: String): List<ParsedSseFrame> {
         if (terminated) {
             return emptyList()
@@ -108,7 +109,7 @@ class SseFrameParser(
             if (character == '\n') {
                 index += 1
                 processLine()?.let { frames += it }
-                line.setLength(0)
+                line.clear()
                 lineCodeUnits = 0
                 if (terminated) {
                     break
@@ -131,7 +132,7 @@ class SseFrameParser(
                     pendingLineBreak = true
                 }
                 processLine()?.let { frames += it }
-                line.setLength(0)
+                line.clear()
                 lineCodeUnits = 0
                 if (terminated) {
                     break

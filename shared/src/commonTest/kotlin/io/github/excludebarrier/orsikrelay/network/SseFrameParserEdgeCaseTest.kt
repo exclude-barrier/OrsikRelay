@@ -1,9 +1,9 @@
 package io.github.excludebarrier.orsikrelay.network
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.test.Test
 
 /**
  * Adversarial framing inputs for [SseFrameParser]: every chunk boundary,
@@ -21,7 +21,7 @@ class SseFrameParserEdgeCaseTest {
             val parser = SseFrameParser()
             val first = parser.feed(text.substring(0, split))
             val second = parser.feed(text.substring(split))
-            assertEquals("split at index $split", expected, first + second)
+            assertEquals(expected, first + second, "split at index $split")
             parser.endOfStream()
         }
     }
