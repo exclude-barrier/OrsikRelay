@@ -3,9 +3,8 @@ name: iOS CI
 on:
   push:
     branches: [main, 'ios/**']
-    paths: ['ios/**', 'bridge-rs/**', 'shared/**', 'gradle/**', '*.gradle.kts', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'bridge-rs/**', 'shared/**', 'gradle/**', '*.gradle.kts', '.github/workflows/ios.yml']
+    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -1,5 +1,6 @@
 import CoreFoundation
 import Foundation
+import OrsikShared
 
 extension BridgeClient {
     static func pairingLink(_ url: URL) throws -> (address: URL, code: String) {
@@ -17,13 +18,9 @@ extension BridgeClient {
     }
 
     static func pairingCode(_ input: String) throws -> String {
-        let alphabet = Set("ABCDEFGHJKMNPQRSTVWXYZ123456789".utf8)
-        let code = input.uppercased().filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
-        guard input.utf16.count <= 64, input.unicodeScalars.allSatisfy({ $0.isASCII || CharacterSet.whitespacesAndNewlines.contains($0) }) else {
+        guard let code = DevicePairCode.shared.normalize(raw: input) else {
             throw BridgeError.invalidInput
         }
-        guard code.utf8.count == 24, code.utf8.allSatisfy(alphabet.contains)
-        else { throw BridgeError.invalidInput }
         return code
     }
 

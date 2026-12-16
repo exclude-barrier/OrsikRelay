@@ -1,8 +1,17 @@
 # Orsik Relay iOS
 
 The SwiftUI prototype supports one paired bridge. It uses Mobile v1 device
-credentials in Keychain, the same Kotlin SSE frame parser as Android, and
-native HTTPS through system routing.
+credentials in Keychain and native HTTPS through system routing. Both apps use
+the same Kotlin SSE frame parser and pairing-code rules from `shared`.
+
+Android CI and iOS CI run on every pull request targeting `main`. Shared
+Kotlin tests run on the JVM and on the iPhone simulator. When changing the
+Mobile v1 contract, update both app entry points and the relevant tests in the
+same pull request.
+
+Keep protocol and validation rules in `shared`. Run-state vocabulary and
+capability validation are candidates to move there next. Keep networking,
+credential storage, permissions, and UI in the platform apps.
 
 ## Build and test without a phone
 
