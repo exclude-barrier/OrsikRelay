@@ -2,7 +2,7 @@
 
 **Your self-hosted Hermes Agent, safely in your pocket.**
 
-[![Android CI](https://github.com/exclude-barrier/OrsikRelay/actions/workflows/android.yml/badge.svg)](https://github.com/exclude-barrier/OrsikRelay/actions/workflows/android.yml)
+[![Mobile CI](https://github.com/exclude-barrier/OrsikRelay/actions/workflows/android.yml/badge.svg)](https://github.com/exclude-barrier/OrsikRelay/actions/workflows/android.yml)
 [![Bridge CI](https://github.com/exclude-barrier/OrsikRelay/actions/workflows/bridge.yml/badge.svg)](https://github.com/exclude-barrier/OrsikRelay/actions/workflows/bridge.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 

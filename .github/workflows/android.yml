@@ -1,7 +1,8 @@
-name: Android CI
+name: Mobile CI
 
-# Reproducible gates for Orsik Relay: unit tests, lint, builds, instrumented
-# tests and a release build run on pushes to main or iOS feature branches and PRs to main. The
+# Android and iOS checks share a merge gate on pushes to main or iOS feature
+# branches and PRs to main. The Android instrumentation and release jobs
+# also run on these commits. The
 # API 37 photo picker smoke test lives in android-api37.yml (nightly, manual).
 # The `release` job signs with a throwaway key generated on the runner: that
 # signature is NOT distributable and only proves the pipeline. No secret is
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   build:
-    name: Unit tests, lint and debug build
+    name: Android unit tests, lint and debug build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -76,6 +77,30 @@ jobs:
             shared/build/reports/tests/**
             shared/build/test-results/**
           if-no-files-found: ignore
+
+  ios:
+    name: iOS Simulator
+    uses: ./.github/workflows/ios.yml
+
+  mobile-checks:
+    # Preserve the check name required by the active main branch ruleset.
+    name: Unit tests, lint and debug build
+    needs: [build, ios]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both platform checks to succeed
+        env:
+          ANDROID_RESULT: ${{ needs.build.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+        run: |
+          echo "Android: $ANDROID_RESULT"
+          echo "iOS: $IOS_RESULT"
+          if [[ "$ANDROID_RESULT" != success || "$IOS_RESULT" != success ]]; then
+            echo "::error::Both platform checks must succeed before merging."
+            exit 1
+          fi
 
   connected:
     name: Instrumented tests (API 36)

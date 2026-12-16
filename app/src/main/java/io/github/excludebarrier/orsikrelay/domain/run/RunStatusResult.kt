@@ -1,40 +1,5 @@
 package io.github.excludebarrier.orsikrelay.domain.run
 
-/**
- * Closed server run status read from `GET /v1/runs/{run_id}`.
- *
- * The set is the closed status vocabulary derived read-only from the
- * installed server code (`gateway/platforms/api_server_runs.py`,
- * `_set_run_status` and `TERMINAL_STATUSES` in
- * `api_server_run_idempotency.py`). An unknown status string is not a
- * value here: the transport fails closed with
- * [RunStatusError.IncompatibleApi] instead of inventing a state.
- */
-enum class RunServerStatus {
-    QUEUED,
-    RUNNING,
-    WAITING_FOR_APPROVAL,
-    STOPPING,
-    COMPLETED,
-    FAILED,
-    CANCELLED,
-    INTERRUPTED,
-
-    /**
-     * Newer cores only: the core lost the run (e.g. after a crash) and
-     * blocks later turns of the chat until the user acknowledges it with
-     * `POST /v1/runs/{id}/resolve-unknown`. Not terminal.
-     */
-    UNKNOWN;
-
-    /**
-     * A terminal run can never become active again, so the ownership may
-     * be released authoritatively.
-     */
-    val isTerminal: Boolean
-        get() = this == COMPLETED || this == FAILED || this == CANCELLED || this == INTERRUPTED
-}
-
 /** Closed set of run-status read failure reasons. */
 sealed interface RunStatusError {
     /** A locally invalid input (URL, credential or run ID) was rejected. */

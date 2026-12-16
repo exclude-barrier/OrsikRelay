@@ -57,18 +57,6 @@ struct LostRun: Equatable {
     let generation: Int64
 }
 
-enum RunStatus: String, Decodable {
-    case queued, running, waiting_for_approval, stopping, unknown
-    case completed, failed, cancelled, interrupted
-
-    var terminal: Bool {
-        switch self {
-        case .completed, .failed, .cancelled, .interrupted: return true
-        default: return false
-        }
-    }
-}
-
 struct BridgeClient {
     let baseURL: URL
     var key: String? = nil
@@ -196,10 +184,10 @@ struct BridgeClient {
         return result.data.reversed().filter { ($0.role == "assistant" || $0.role == "user") && $0.content != nil }
     }
 
-    func status(_ runID: String) async throws -> (state: RunStatus, lost: LostRun?) {
+    func status(_ runID: String) async throws -> (state: RunServerStatus, lost: LostRun?) {
         let run = try object(await json(["v1", "runs", runID]))
         guard run["object"] as? String == "hermes.run", run["run_id"] as? String == runID,
-              let name = run["status"] as? String, let state = RunStatus(rawValue: name)
+              let name = run["status"] as? String, let state = RunServerStatus.companion.fromWire(value: name)
         else { throw BridgeError.incompatible }
         guard state == .unknown, let admissionID = run["admission_id"] as? String,
               Self.validID(admissionID),
@@ -268,9 +256,10 @@ struct BridgeClient {
     }
 
     func stop(_ run: String) async throws {
-        struct Result: Decodable { let run_id: String; let status: RunStatus }
+        struct Result: Decodable { let run_id: String; let status: String }
         let result = try decode(Result.self, from: await json(["v1", "runs", run, "stop"], method: "POST", body: [:]))
-        guard result.run_id == run, result.status == .stopping || result.status.terminal
+        guard result.run_id == run, let status = RunServerStatus.companion.fromWire(value: result.status),
+              status.acknowledgesStop
         else { throw BridgeError.incompatible }
     }
 

@@ -110,7 +110,7 @@ struct StreamTurn {
     private(set) var answer = ""
     private(set) var approval: String?
     private(set) var assistantCompleted = false
-    private(set) var terminal: RunStatus?
+    private(set) var terminal: RunServerStatus?
 
     init(sessionID: String, runID: String? = nil) {
         self.sessionID = sessionID
