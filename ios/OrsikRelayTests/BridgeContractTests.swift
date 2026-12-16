@@ -51,6 +51,7 @@ final class BridgeContractTests: XCTestCase {
         XCTAssertFalse(try turn.receive("assistant.completed", frame(4, extra: ["message_id": "m"])))
         XCTAssertEqual(turn.answer, "Hello")
         XCTAssertFalse(try turn.receive("run.completed", frame(5)))
+        XCTAssertEqual(turn.terminal?.wireValue, "completed")
         XCTAssertThrowsError(try turn.receive("done", frame(6, extra: ["run_id": "other"])))
         XCTAssertTrue(try turn.receive("done", frame(6)))
     }

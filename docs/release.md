@@ -260,10 +260,13 @@ Required checks (exact check names, i.e. the job names from the workflows):
 | Android CI | `Instrumented tests (API 36)` |
 | Bridge CI | `Bridge tests and reproducible build` |
 | Android CI | `Release build, SBOM and provenance` |
+| iOS CI | `simulator` |
 
 Bridge CI runs without a path filter on every push or pull request to `main`.
 The required job checks formatting, Clippy, unit tests, the installer and the
 Mobile-v1 contract, and uploads the locked release binary and checksum.
+The iOS job checks shared Kotlin code, the Swift app, and HTTPS recovery
+against the Rust bridge on an iPhone simulator.
 
 The `main-protection` ruleset is active on the public repository. Its
 [versioned definition](../.github/branch-ruleset-main.json) records the required
@@ -279,8 +282,6 @@ check names.
 - **Signed provenance/attestations**: `provenance.intoto.json` is
   unsigned. GitHub Artifact Attestations for private repositories require
   Enterprise Cloud.
-- **Active branch protection/rulesets**: The payload is prepared, but due to
-  the Free-plan 403 not applied.
 - **R8/minify**: `isMinifyEnabled` remains `false`; code shrinking and
   resource shrinking are a separate initiative.
 - **SBOM signature and vulnerability scan**: The SBOM is a pure

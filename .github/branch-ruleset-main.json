@@ -47,6 +47,9 @@
           },
           {
             "context": "Release build, SBOM and provenance"
+          },
+          {
+            "context": "simulator"
           }
         ]
       }
