@@ -13,6 +13,9 @@ stay on **your** server. The phone only ever holds a revocable, least-privilege
 device credential and talks to a small, self-hosted **Orsik Mobile Bridge** over
 your private network.
 
+The [iOS preview](ios/README.md) shares Mobile v1 protocol code with Android
+and can be built and tested on an iPhone simulator.
+
 <p align="center">
   <img src="docs/images/home.png" width="23%" alt="Home with running tasks and live server values">
   <img src="docs/images/chat.png" width="23%" alt="Chat with a Markdown answer and tool activity">
@@ -365,7 +368,7 @@ everything else.
 
 ```sh
 ./gradlew :app:assembleDebug          # debug APK in app/build/outputs/apk/debug/
-./gradlew :app:testDebugUnitTest      # JVM unit tests
+./gradlew :shared:jvmTest :app:testDebugUnitTest      # JVM unit tests
 ./gradlew :app:lintDebug              # Android lint
 ./gradlew :app:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.filter=io.github.excludebarrier.orsikrelay.ManualTestsFilter

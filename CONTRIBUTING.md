@@ -43,7 +43,7 @@ translation:
 `LocalesConsistencyTest` fails when the list, the resource directory and
 `locales_config.xml` disagree. Translate approval, security and permission
 texts especially carefully; have a native speaker review them where possible.
-Run `./gradlew :app:testDebugUnitTest` before opening the pull request.
+Run `./gradlew :shared:jvmTest :app:testDebugUnitTest` before opening the pull request.
 
 ## Bridge CLI translations
 
@@ -59,7 +59,7 @@ saved preferences, explicit overrides and safe cancellation in both languages.
 Before opening a pull request, please run locally:
 
 ```sh
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :shared:jvmTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 For changes to the bridge, run the [Rust checks](docs/toolchain.md#bridge-rust).

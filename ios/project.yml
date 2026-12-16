@@ -1,0 +1,40 @@
+name: OrsikRelay
+targets:
+  OrsikRelay:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [OrsikRelay]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.excludebarrier.orsikrelay.pairing
+            CFBundleURLSchemes: [orsik]
+        UILaunchScreen: {}
+        NSLocalNetworkUsageDescription: Orsik Relay connects to your self-hosted bridge.
+    dependencies:
+      - framework: ../shared/build/XCFrameworks/debug/OrsikShared.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.excludebarrier.orsikrelay
+        SWIFT_VERSION: "5.0"
+  OrsikRelayTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [OrsikRelayTests]
+    dependencies:
+      - target: OrsikRelay
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  OrsikRelay:
+    build:
+      targets:
+        OrsikRelay: all
+    test:
+      targets: [OrsikRelayTests]

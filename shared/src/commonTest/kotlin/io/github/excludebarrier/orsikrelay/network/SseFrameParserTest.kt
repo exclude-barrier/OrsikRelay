@@ -1,9 +1,9 @@
 package io.github.excludebarrier.orsikrelay.network
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.test.Test
 
 class SseFrameParserTest {
 

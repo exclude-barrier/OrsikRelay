@@ -1,4 +1,4 @@
-// Root build script: declares plugins for the single app module.
+// Root build script: declares plugins for the Android app module.
 //
 // AGP 9.x provides built-in Kotlin support and pins Kotlin Gradle Plugin (KGP)
 // 2.2.10 on the build classpath. That version is affected by
