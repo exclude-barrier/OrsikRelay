@@ -4,8 +4,9 @@ The SwiftUI prototype supports one paired bridge. It uses Mobile v1 device
 credentials in Keychain and native HTTPS through system routing. Both apps use
 the same Kotlin SSE parser, pairing-code rules, and run statuses from `shared`.
 
-Android CI and iOS CI run on every pull request targeting `main`. Shared
-Kotlin tests run on the JVM and on the iPhone simulator. When changing the
+Mobile CI runs both platforms on every pull request targeting `main`. The
+required check passes when both the Android build and iPhone simulator jobs
+succeed. Shared Kotlin tests run on the JVM and on the iPhone simulator. When changing the
 Mobile v1 contract, update both app entry points and the relevant tests in the
 same pull request.
 
@@ -40,7 +41,7 @@ client. It also checks local lock release, the resolution of a lost run and
 switching sessions after a history refresh fails. The HTTPS endpoint and
 its test CA exist only for the life of the test.
 
-The GitHub Actions iOS workflow publishes `OrsikRelay-iOS-builds`. Extract
+The iOS job in Mobile CI publishes `OrsikRelay-iOS-builds`. Extract
 `OrsikRelay-simulator.zip` from the artifact and install the app on an already
 booted Apple silicon iPhone simulator with
 `xcrun simctl install booted OrsikRelay.app`. The device archive contains an
